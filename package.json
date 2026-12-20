@@ -1,0 +1,16 @@
+{
+  "name": "kamwe-kamwe-hotel",
+  "version": "1.0.0",
+  "description": "Kamwe Kamwe Hotel & Spa: guest app, admin app and backend in one",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}
