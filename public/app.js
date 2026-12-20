@@ -131,7 +131,7 @@ show('Food menu');
     add.onclick=async()=>{const name=dn.value.trim(),price=+dp.value.replace(/[,\s]/g,'');
       if(!name||!(price>0)){say('Enter a dish name and a price.');return}
       add.disabled=true;try{let photo='';if(df.files[0]){const m=await createImageBitmap(df.files[0]),c=el('canvas'),s=Math.min(1,400/m.width,400/m.height);c.width=m.width*s;c.height=m.height*s;c.getContext('2d').drawImage(m,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.65)}
-        await db.doc(dishCol+'/d'+Date.now()).set({name,price,photo,desc:dd.value.trim().slice(0,300)});dn.value=dp.value=dd.value=df.value='';say('Dish added.')}catch(e){say('The dish was not added. Try a smaller photo.')}add.disabled=false};
+        await db.doc(dishCol+'/d'+Date.now()).set({name,price,photo,desc:dd.value.trim().slice(0,300)});dn.value=dp.value=dd.value=df.value='';say('Dish added.');reloadPreview()}catch(e){say('The dish was not added. Try a smaller photo.')}add.disabled=false};
     const dishRows=()=>[form,...dishes.map(x=>{const li=el('li',x.name+', UGX '+Number(x.price).toLocaleString('en-US')),b=el('button','Remove dish');b.onclick=()=>db.doc(dishCol+'/'+x.id).delete().catch(()=>say('Could not remove the dish.'));li.append(b);return li})];
     const tabs=['Food menu','Book a room','Services','Showroom','Hotel info'],defaults=JSON.parse(JSON.stringify(data)),contentCol='settings/content/items';let content={},sec='Requests';
     function parse(text){return text.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,80).map(l=>{if(l.startsWith('#'))return[l.replace(/^#+\s*/,'')];const p=l.split('|').map(s=>s.trim()),a=['Order','Book','Request'].includes(p[2])?p[2]:undefined;return a?[p[0],p[1]||'',a,p.slice(3).join(' | ')]:[p[0],p[1]||'']})}
@@ -142,17 +142,21 @@ show('Food menu');
     const ed=el('li'),sel=el('select'),ta=el('textarea'),saveBtn=el('button','Save changes'),reset=el('button','Restore original'),hint=el('small','One item per line: Name | Details or price | Order (or Book or Request). Start a line with # for a heading. Example: Chicken | UGX 25,000 | Order');
     tabs.forEach(t=>sel.append(el('option',t)));sel.setAttribute('aria-label','Section to edit');ta.rows=14;ta.style.cssText='width:100%;font:inherit';ta.setAttribute('aria-label','Edit this section');ed.style.display='block';ed.append(sel,hint,ta,saveBtn,reset);
     const load=()=>{ta.value=content[sel.value]!==undefined?content[sel.value]:serialize(defaults[sel.value])};load();sel.onchange=load;
-    saveBtn.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).set({tab:sel.value,text:ta.value}).then(()=>say('Saved. Guests see the change straight away.')).catch(()=>say('Could not save the changes.'));
-    reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>say('Original content restored.')).catch(()=>say('Could not restore the content.'));
+    saveBtn.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).set({tab:sel.value,text:ta.value}).then(()=>{say('Saved. Guests see the change straight away.');reloadPreview()}).catch(()=>say('Could not save the changes.'));
+    reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>{say('Original content restored.');reloadPreview()}).catch(()=>say('Could not restore the content.'));
     db.collection(contentCol).onSnapshot(s=>{content={};s.docs.forEach(x=>{const d=x.data();if(typeof d.text==='string'&&tabs.includes(d.tab))content[d.tab]=d.text});rebuild();if(!ta.matches(':focus'))load();refresh()},()=>say('Edited content could not be loaded.'));
     window.sharePhoto=(name,url)=>db.doc('settings/photos/items/'+name.replace(/\W/g,'_').slice(0,80)).set({name,photo:url}).catch(()=>say('The photo was saved on this device only.'));
     db.collection('settings/photos/items').onSnapshot(s=>{s.docs.forEach(x=>{const d=x.data();if(typeof d.name==='string'&&String(d.photo||'').startsWith('data:image/'))photos[d.name]=d.photo});refresh()},()=>{});
     db.doc('settings/soldout').onSnapshot(s=>{soldOut=s.exists&&Array.isArray(s.data().names)?s.data().names:[];refresh()},()=>{});
     const stockRows=()=>data['Food menu'].filter(r=>r[2]==='Order').map(r=>{const out=soldOut.includes(r[0]),li=el('li',r[0]+(out?': not available':': available')),b=el('button',out?'Mark available':'Mark not available');
       b.onclick=()=>{b.disabled=true;db.doc('settings/soldout').set({names:out?soldOut.filter(n=>n!==r[0]):[...soldOut,r[0]]}).catch(()=>{b.disabled=false;say('Could not update availability.')})};li.append(b);return li});
-    const top=(head,deals)=>{const bar2=el('li');['Requests','Availability','Content','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
-      return sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
-    if(!await user.isOwner())return;window.isAdmin=true;refresh();
+    const previewLi=el('li'),pf=el('iframe'),pr=el('button','Refresh preview');
+    pf.src='/';pf.title='Customer page preview';pf.style.cssText='width:100%;height:70vh;border:1px solid var(--line);border-radius:.5rem;margin-top:.5rem;background:#fff';
+    const reloadPreview=()=>{try{pf.contentWindow.location.reload()}catch(e){pf.src='/'}};
+    pr.onclick=reloadPreview;previewLi.style.display='block';previewLi.append(el('small','This is the customer page as guests see it. It refreshes after you save.'),pr,pf);
+    const top=(head,deals)=>{const bar2=el('li');['Requests','Content','Preview','Availability','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
+      return sec==='Preview'?[bar2,previewLi]:sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,previewLi,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
+    if(!await user.isOwner()||!/admin/i.test(location.pathname))return;window.isAdmin=true;refresh();
     let docs=[],open=false;
     const tab=el('button','Admin');nav.append(tab);
     const render=()=>{
@@ -278,7 +282,7 @@ show('Food menu');
 ;
 function detail(name,priceText,desc,addFn){
   const dlg=document.getElementById('detail'),b=document.getElementById('dbody');
-  const kids=[];if(photos[name]){const i=el('img');i.src=photos[name];i.alt=name;i.style.cssText='width:100%;max-height:11rem;object-fit:cover;border-radius:.5rem';kids.push(i)}
+  const kids=[];if(photos[name]){const i=el('img');i.src=photos[name];i.alt=name;i.style.cssText='width:100%;max-height:18rem;object-fit:cover;border-radius:.5rem';kids.push(i)}
   const h=el('h2',name);h.style.cssText='margin:.5rem 0 0;font:600 1.3rem Georgia,serif';kids.push(h,el('p',priceText),el('p',desc||'No description yet.'));
   b.replaceChildren(...kids);dlg.returnValue='';dlg.onclose=()=>{if(dlg.returnValue==='add')addFn()};dlg.showModal();
 }
@@ -290,7 +294,7 @@ function viewPhoto(name,input){
 }
 ;
 (()=>{
-  if(window.ADMIN_MODE)return;
+  if(window.ADMIN_MODE||/admin/i.test(location.pathname))return;
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
   let ev=null;
   const b=el('button','⬇ Install app'),say=t=>document.getElementById('status').textContent=t;
