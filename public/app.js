@@ -163,6 +163,13 @@ show('Food menu');
         s.onchange=()=>db.doc('settings/discounts').set({...disc,[t]:+s.value}).catch(()=>say('Could not save the discount.'));li.append(s);return li});
       const st=r=>r.status||(r.done?'Done':'New');
       const head=el('li',['New','In progress','Done','Cancelled'].map(s=>s+': '+rows.filter(x=>st(x.r)===s).length).join(', '));
+      const dl=el('button','Download customers (CSV)');
+      dl.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+        const lines=[['Customer','Request','Date','Status'].map(q).join(',')];
+        rows.forEach(({d,r})=>lines.push([r.who||'Guest '+d.id.slice(-4),r.t,r.at,st(r)].map(q).join(',')));
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));
+        a.download='kamwe-customers.csv';document.body.append(a);a.click();a.remove()};
+      head.append(dl);
       list.replaceChildren(...top(head,deals),...(sec==='Requests'?rows:[]).map(({d,r,i})=>{
         const li=el('li'),box=el('div',String(r.t));
         box.append(el('small',(r.who||'Guest '+d.id.slice(-4))+', '+new Date(r.at).toLocaleString()));const at=String(r.t).split(' | Deliver to: ')[1];
