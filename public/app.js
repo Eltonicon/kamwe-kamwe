@@ -236,13 +236,15 @@ show('Food menu');
   'Order':['Agiza','Lagira','Commander'],'Book':['Weka','Kwata','Réserver'],'Request':['Omba','Saba','Demander'],'Add photo':['Ongeza picha','Yongerako ekifaananyi','Ajouter une photo'],'Place order':['Tuma agizo','Weereza by’olagidde','Passer la commande'],'Remove':['Ondoa','Ggyawo','Retirer'],
   'Breakfast':['Kifungua kinywa','Ekyenkya','Petit-déjeuner'],'Main meals':['Vyakula vikuu','Emmere enkulu','Plats principaux'],'Drinks':['Vinywaji','Ebyokunywa','Boissons'],'Budget rooms':['Vyumba vya bei nafuu','Ebisenge ebya layisi','Chambres économiques'],'Deluxe rooms':['Vyumba vya kifahari','Ebisenge eby’omutindo','Chambres de luxe'],
   'Check in':['Kuingia','Okuyingira','Arrivée'],'Check out':['Kuondoka','Okufuluma','Départ'],'Your requests':['Maombi yako','By’osabye','Vos demandes'],'Pay by mobile money':['Lipa kwa simu','Sasula ne mobile money','Payer par mobile money'],'Send payment details':['Tuma taarifa za malipo','Weereza ebikwata ku nsasula','Envoyer le paiement'],'Use my location':['Tumia mahali nilipo','Kozesa we ndi','Utiliser ma position'],'Share my live location':['Shiriki mahali nilipo','Laga we ndi','Partager ma position']};
-  const orig=new WeakMap(),box=document.getElementById('langs');let lang=0;
+  const orig=new WeakMap(),box=document.getElementById('langs');let lang=0;try{lang=+localStorage.getItem('lang')||0}catch(e){}
   const apply=()=>{const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);let n;
     while(n=w.nextNode()){const o=orig.get(n)??n.nodeValue;orig.set(n,o);const t=words[o.trim()];const v=lang&&t?o.replace(o.trim(),t[lang-1]):o;if(n.nodeValue!==v)n.nodeValue=v}};
   new MutationObserver(apply).observe(document.querySelector('main'),{childList:true,subtree:true});
   const change=el('button','🌐 Language');change.onclick=()=>box.showModal();document.querySelector('h1').after(change);
-  box.onclose=()=>{if(box.returnValue)lang=+box.returnValue;apply()};
-  if(!window.ADMIN_MODE)setTimeout(()=>{if(!box.open)box.showModal()},3300);
+  box.onclose=()=>{if(box.returnValue)lang=+box.returnValue;try{localStorage.setItem('lang',String(lang));localStorage.setItem('langAsked','1')}catch(e){}apply()};
+  let asked=false;try{asked=localStorage.getItem('langAsked')==='1'}catch(e){}
+  apply();
+  if(!window.ADMIN_MODE&&!asked)setTimeout(()=>{if(!box.open)box.showModal()},3300);
 })();
 ;
 (()=>{
