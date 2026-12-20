@@ -140,7 +140,7 @@ show('Food menu');
       if(dishes.length)data['Food menu']=[['Latest dishes'],...dishes.map(x=>[String(x.name),'UGX '+Number(x.price).toLocaleString('en-US'),'Order',String(x.desc||'')]),...data['Food menu']]}
     const refresh=()=>{if(window.adminOpen)window.adminRender();else if(current&&list.dataset.v===current&&!list.hidden)show(current)};
     const ed=el('li'),sel=el('select'),ta=el('textarea'),saveBtn=el('button','Save changes'),reset=el('button','Restore original'),hint=el('small','One item per line: Name | Details or price | Order (or Book or Request). Start a line with # for a heading. Example: Chicken | UGX 25,000 | Order');
-    tabs.forEach(t=>sel.append(el('option',t)));sel.setAttribute('aria-label','Section to edit');ta.rows=14;ta.style.cssText='width:100%;font:inherit';ta.setAttribute('aria-label','Edit this section');ed.style.display='block';ed.append(sel,hint,ta,saveBtn,reset);
+    tabs.forEach(t=>sel.append(el('option',t)));sel.setAttribute('aria-label','Section to edit');ta.rows=14;ta.style.cssText='width:100%;font:inherit;min-height:calc(100vh - 20rem)';ta.setAttribute('aria-label','Edit this section');ed.style.display='block';ed.append(sel,hint,ta,saveBtn,reset);
     const load=()=>{ta.value=content[sel.value]!==undefined?content[sel.value]:serialize(defaults[sel.value])};load();sel.onchange=load;
     saveBtn.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).set({tab:sel.value,text:ta.value}).then(()=>{say('Saved. Guests see the change straight away.');reloadPreview()}).catch(()=>say('Could not save the changes.'));
     reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>{say('Original content restored.');reloadPreview()}).catch(()=>say('Could not restore the content.'));
@@ -183,7 +183,7 @@ show('Food menu');
         const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));
         a.download='kamwe-customers.csv';document.body.append(a);a.click();a.remove()};
       head.append(dl);
-      const wide=sec==='Preview';list.style.maxWidth=wide?'none':'';document.querySelector('main').style.maxWidth=wide?'none':'';
+      const wide=true;list.style.maxWidth=wide?'none':'';document.querySelector('main').style.maxWidth=wide?'none':'';
       list.replaceChildren(...top(head,deals),...(sec==='Requests'?rows:[]).map(({d,r,i})=>{
         const li=el('li'),box=el('div',String(r.t));
         box.append(el('small',(r.who||'Guest '+d.id.slice(-4))+', '+new Date(r.at).toLocaleString()));const at=String(r.t).split(' | Deliver to: ')[1];
