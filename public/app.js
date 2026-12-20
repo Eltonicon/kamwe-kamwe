@@ -168,8 +168,29 @@ show('Food menu');
     if(!inAdmin)return;
     let docs=[],open=false;
     const tab=el('button','Admin');nav.append(tab);
+    // ---- Account balance: income from deliveries, shown top right ----
+    const money=n=>'UGX '+Math.round(n).toLocaleString('en-US');
+    const priceOf=t=>{const name=String(t).split(' (')[0].split(', ')[0].trim();
+      for(const r of data['Food menu']){if(r[0]===name){const m=/UGX ([\d,]+)/.exec(r[1]||'');if(m){let v=+m[1].replace(/,/g,'');const d=/, (\d+)% off/.exec(t);if(d)v=Math.round(v*(1-d[1]/100));return v}}}return 0};
+    const barHost=document.getElementById('adminbar')||(()=>{const d=el('div');d.style.cssText='position:fixed;top:.5rem;right:.5rem;z-index:40;display:flex;gap:.5rem';document.body.append(d);return d})();
+    const bal=el('button','💰 UGX 0');bal.setAttribute('aria-label','Account balance: income from deliveries');
+    const balCard=el('div');balCard.hidden=true;balCard.style.cssText='position:absolute;right:0;top:100%;margin-top:.4rem;background:#fff;color:#14213d;border:1px solid var(--line);border-radius:.6rem;padding:.8rem;box-shadow:0 4px 16px #0003;width:17rem;text-align:left;z-index:50;font-size:.9rem';
+    barHost.style.position=barHost.style.position||'relative';
+    const wrap=el('span');wrap.style.cssText='position:relative;display:inline-block';wrap.append(bal,balCard);barHost.prepend(wrap);
+    bal.onclick=()=>{balCard.hidden=!balCard.hidden};
+    const updateBal=()=>{
+      const stt=r=>r.status||(r.done?'Done':'New');
+      const del=docs.flatMap(d=>d.data().items||[]).filter(r=>/ \| Deliver to: /.test(String(r.t)));
+      let got=0,gotN=0,wait=0,waitN=0;
+      del.forEach(r=>{const v=priceOf(r.t),k=stt(r);
+        if(k==='Done'||k==='Paid'){got+=v;gotN++}else if(k==='New'||k==='In progress'){wait+=v;waitN++}});
+      bal.textContent='💰 '+money(got);
+      balCard.replaceChildren(el('strong','Income from deliveries'),
+        el('p','Completed: '+money(got)+' ('+gotN+' orders)'),
+        el('p','Still to deliver: '+money(wait)+' ('+waitN+' orders)'),
+        el('small','Estimated from menu prices after discounts. Check your MTN and Airtel records to confirm payments.'))};
     const render=()=>{
-      if(!open)return;
+      updateBal();if(!open)return;
       const rows=docs.flatMap(d=>(d.data().items||[]).map((r,i)=>({d,r,i}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at)));
       const deals=['Food menu','Book a room'].map(t=>{const li=el('li',t+' discount'),s=el('select');s.setAttribute('aria-label',t+' discount');
         [0,5,10,15,20,25,30,50].forEach(v=>{const o=el('option',v+'%');o.value=v;s.append(o)});s.value=disc[t]||0;
