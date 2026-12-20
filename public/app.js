@@ -30,6 +30,22 @@ function pic(name,tab){
   if(!window.isAdmin){l.textContent='No photo';l.style.cursor='default';return l}
   l.append(i);return l;
 }
+// ---- Showroom: more than one photo per item ----
+const extraKeys=name=>Object.keys(photos).filter(k=>k.startsWith(name+'::')).sort((a,b)=>parseInt(a.split('::')[1])-parseInt(b.split('::')[1]));
+async function saveExtra(name,file){
+  const b=await createImageBitmap(file),c=el('canvas'),sc=Math.min(1,800/b.width);
+  c.width=b.width*sc;c.height=b.height*sc;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+  const k=name+'::'+Date.now();photos[k]=c.toDataURL('image/jpeg',.7);window.sharePhoto?.(k,photos[k]);
+}
+function gallery(name){
+  const g=el('div');g.className='gal';
+  extraKeys(name).forEach(k=>{const w=el('span'),m=el('img');w.className='gi';m.src=photos[k];m.alt=name;m.onclick=()=>viewPhoto(k,el('input'));w.append(m);
+    if(window.isAdmin){const x=el('button','✕');x.setAttribute('aria-label','Remove this photo');x.onclick=()=>{delete photos[k];window.removePhoto?.(k);if(window.adminOpen)window.adminRender();else show(current)};w.append(x)}
+    g.append(w)});
+  if(window.isAdmin){const l=el('label','+ Add more photos'),i=el('input');l.className='addmore';i.type='file';i.accept='image/*';i.multiple=true;i.style.display='none';
+    i.onchange=async()=>{try{for(const f of i.files)await saveExtra(name,f)}catch(e){log.prepend(el('p','A photo could not be saved. Try a smaller one.'))}
+      if(window.adminOpen)window.adminRender();else show(current)};l.append(i);g.append(l)}
+  return g}
 let disc={},due=0,current,soldOut=[];
 function price(tab,n){const p=disc[tab]||0,m=/UGX ([\d,]+)/.exec(n||'');return p&&m?n.replace(m[1],Math.round(+m[1].replace(/,/g,'')*(1-p/100)).toLocaleString('en-US'))+' ('+p+'% off)':n}
 let favs={};try{favs=JSON.parse(localStorage.getItem('favs'))||{}}catch(e){}
@@ -54,7 +70,7 @@ function show(tab){current=tab;list.dataset.v=tab;list.hidden=false;
   [...nav.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
   document.getElementById('dates').hidden=tab!=='Book a room';
   list.replaceChildren(...data[tab].map(([name,note,action,desc])=>{
-    const li=el('li'),d=el('div',name);if(note===undefined){li.className='cat';li.append(el('h2',name));return li}d.append(el('small',price(tab,note)));if(tab!=='Hotel info')li.append(pic(name,tab));li.append(d);if(action)li.append(heart(name,tab));
+    const li=el('li'),d=el('div',name);if(note===undefined){li.className='cat';li.append(el('h2',name));return li}d.append(el('small',price(tab,note)));if(tab!=='Hotel info')li.append(pic(name,tab));li.append(d);if(tab==='Showroom')li.append(gallery(name));if(action)li.append(heart(name,tab));
     if(action){const b=el('button',action);b.className='go';const add=()=>{let item=name;if(action==='Book'){const a=document.getElementById('in').value,z=document.getElementById('out').value,m=document.getElementById('msg');if(!a||!z||z<=a){m.textContent='Choose a check-in date and a later check-out date.';return}m.textContent='';item=name+', '+a+' to '+z}if(disc[tab])item+=', '+disc[tab]+'% off';const m=/UGX ([\d,]+)/.exec(price(tab,note));if(!m){if(needAccount())return;sent.push(item);draw();return}const nights=action==='Book'?(new Date(document.getElementById('out').value)-new Date(document.getElementById('in').value))/864e5:1;cart.push({item,cost:+m[1].replace(/,/g,'')*nights,food:action==='Order'});drawCart()};b.onclick=()=>action==='Order'?detail(name,price(tab,note),desc,add):add();if(action==='Order'&&soldOut.includes(name)){b.disabled=true;b.textContent='Not available';b.onclick=null;li.style.opacity='.6'}li.append(b)}
     return li}));
 }
@@ -146,13 +162,14 @@ show('Food menu');
     reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>{say('Original content restored.');reloadPreview()}).catch(()=>say('Could not restore the content.'));
     db.collection(contentCol).onSnapshot(s=>{content={};s.docs.forEach(x=>{const d=x.data();if(typeof d.text==='string'&&tabs.includes(d.tab))content[d.tab]=d.text});rebuild();if(!ta.matches(':focus'))load();refresh()},()=>say('Edited content could not be loaded.'));
     window.sharePhoto=(name,url)=>db.doc('settings/photos/items/'+name.replace(/\W/g,'_').slice(0,80)).set({name,photo:url}).then(()=>{try{reloadPreview()}catch(e){}}).catch(()=>say('The photo was saved on this device only.'));
+    window.removePhoto=k=>db.doc('settings/photos/items/'+k.replace(/\W/g,'_').slice(0,80)).delete().catch(()=>say('Could not remove the photo.'));
     db.collection('settings/photos/items').onSnapshot(s=>{s.docs.forEach(x=>{const d=x.data();if(typeof d.name==='string'&&String(d.photo||'').startsWith('data:image/'))photos[d.name]=d.photo});refresh()},()=>{});
     db.doc('settings/soldout').onSnapshot(s=>{soldOut=s.exists&&Array.isArray(s.data().names)?s.data().names:[];refresh()},()=>{});
     const stockRows=()=>data['Food menu'].filter(r=>r[2]==='Order').map(r=>{const out=soldOut.includes(r[0]),li=el('li',r[0]+(out?': not available':': available')),b=el('button',out?'Mark available':'Mark not available');
       b.onclick=()=>{b.disabled=true;db.doc('settings/soldout').set({names:out?soldOut.filter(n=>n!==r[0]):[...soldOut,r[0]]}).catch(()=>{b.disabled=false;say('Could not update availability.')})};li.append(b);return li});
     const photoRows=()=>{const rows=[el('li','Choose a picture from your computer or phone for each item. Guests see it straight away.')];
       ['Food menu','Book a room','Services','Showroom'].forEach(t=>data[t].forEach(r=>{if(r.length<2)return;
-        const li=el('li'),d=el('div',r[0]);d.append(el('small',t));li.append(pic(r[0],t),d);rows.push(li)}));return rows};
+        const li=el('li'),d=el('div',r[0]);d.append(el('small',t));if(t==='Showroom')d.append(gallery(r[0]));li.append(pic(r[0],t),d);rows.push(li)}));return rows};
     const previewLi=el('li'),pf=el('iframe'),pr=el('button','Refresh preview');
     pf.src='/';pf.title='Customer page preview';pf.style.cssText='width:100%;height:calc(100vh - 12rem);min-height:30rem;border:1px solid var(--line);border-radius:.5rem;margin-top:.5rem;background:#fff';
     const reloadPreview=()=>{try{pf.contentWindow.location.reload()}catch(e){pf.src='/'}};
@@ -332,7 +349,7 @@ function detail(name,priceText,desc,addFn){
 function viewPhoto(name,input){
   const d=document.getElementById('photo'),i=document.getElementById('pimg'),c=document.getElementById('pchange');
   i.src=photos[name];i.alt=name;i.onclick=()=>d.close();
-  c.hidden=!window.isAdmin;c.onclick=()=>{d.close();input.click()};d.showModal();
+  c.hidden=!window.isAdmin||name.includes('::');c.onclick=()=>{d.close();input.click()};d.showModal();
 }
 ;
 (()=>{
@@ -370,5 +387,12 @@ function viewPhoto(name,input){
   .big .pic{height:34rem}
   .big li{font-size:1.2rem}
 }`;
+  st.textContent+=`
+.gal{display:flex;gap:.6rem;overflow-x:auto;padding:.4rem 0;width:100%;align-items:center}
+.gi{position:relative;flex:0 0 auto}
+.gal img{height:10rem;width:auto;border-radius:.6rem;cursor:zoom-in;display:block}
+.gi button{position:absolute;top:.25rem;right:.25rem;border-radius:50%;width:1.9rem;height:1.9rem;padding:0;display:grid;place-items:center}
+.addmore{flex:0 0 auto;border:1px dashed var(--line);border-radius:.6rem;padding:.9rem 1.1rem;cursor:pointer;background:#fff}
+@media (min-width:700px){.gal img{height:16rem}}`;
   document.head.append(st);
 })();
