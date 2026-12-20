@@ -339,3 +339,18 @@ function viewPhoto(name,input){
   addEventListener('appinstalled',()=>{b.hidden=true});
   document.querySelector('h1').after(b);
 })();
+;
+/* Bigger dish cards and photos on the customer page */
+(()=>{
+  const st=document.createElement('style');
+  st.textContent=`
+.menu .pic{width:100%;max-width:11rem;height:auto;aspect-ratio:1/1;margin:0 auto;border-radius:50%}
+.menu li{font-size:1.05rem;padding:1.1rem}
+.menu li .go{padding:.75rem 1rem;font-size:1rem}
+@media (min-width:700px){
+  .menu{grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:1.25rem}
+  .menu .pic{max-width:17rem}
+  .menu li{font-size:1.15rem}
+}`;
+  document.head.append(st);
+})();
