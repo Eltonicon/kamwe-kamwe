@@ -288,3 +288,19 @@ function viewPhoto(name,input){
   i.src=photos[name];i.alt=name;i.onclick=()=>d.close();
   c.hidden=!window.isAdmin;c.onclick=()=>{d.close();input.click()};d.showModal();
 }
+;
+(()=>{
+  if(window.ADMIN_MODE)return;
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
+  let ev=null;
+  const b=el('button','⬇ Install app'),say=t=>document.getElementById('status').textContent=t;
+  b.onclick=async()=>{
+    if(ev){ev.prompt();await ev.userChoice;ev=null;return}
+    say(/iphone|ipad|ipod/i.test(navigator.userAgent)
+      ?'To install: tap the Share button, then Add to Home Screen.'
+      :'To install: open your browser menu and choose Install app or Add to Home screen.');
+  };
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
+  addEventListener('appinstalled',()=>{b.hidden=true});
+  document.querySelector('h1').after(b);
+})();
