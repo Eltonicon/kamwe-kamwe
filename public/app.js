@@ -5,6 +5,7 @@ const data={
 "Showroom":[["Rooms","Comfortable and well furnished"],["Garden and terrace","A peaceful place to relax"],["Restaurant and bar","Local and international meals"]],
 "Hotel info":[["Welcome","Your comfortable home in Kasese, the gateway to adventure. Ideal for tourists, hikers, safari guests, business travellers and families"],["Our spa","Relax with professional spa treatments"],["Restaurant and bar","Local and international meals served with warm Ugandan hospitality"],["Friendly staff","Ask us about tours and transport"],["Language","English"],["About us","Apartment-style stays in Kasese with a garden, terrace, bar and free WiFi"],["In your room","Balcony, private bathroom with shower and bidet, slippers, TV, wardrobe, air conditioning and soundproofing"],["Security and parking","24-hour security and free private parking on site"],["Families","Family rooms available"],["Location","Kasese, Western Uganda, about 2 km from Kasese Airport"],["Nearby","Rwenzori Mountains and Queen Elizabeth National Park"],["Check-in","15:00 to 18:00. Tell us your arrival time"],["Check-out","08:00 to 11:00"],["Front desk","Open 24 hours"],["Facilities","Spa, restaurant, bar, garden, free WiFi and parking"],["House rules","No smoking, pets or parties"],["Children","All ages welcome. No cots or extra beds"]]};
 const nav=document.querySelector('nav'),list=document.getElementById('list'),log=document.getElementById('log'),sent=[];
+const QR='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbwAAAG8AQAAAACNyy1yAAACMklEQVR42u2cO47kMAxEi4vJpRv0/Y81N5BOUBvoY9kT7QRLB08wGmpZLyEIdomkOqxfjf5HvxyAgICAgICAgICA/wzGHlXqsUTp/Br1vgGrAiaAsm1bxXsiyU1zZU3ODbbdsCpgGrhjppuizs/4eEbXYwNWBcwAv34uheReJVlSD/dqrAr4Sl+1FMWx51KUhlUB3wNOdSptJTDmth8bsCpgJtjnKf9SAp95zpoa9bkBqwLmaADfNcBSqmHJPR4bsCpgfn61XhMV71yrv0N9PVgVMAec+dWhRd2mOt0rt1HIrwLm++qZ+de9FnB58jnwVcAsX11hc4fTWcMq61WbyQF8FTA9rl4rTbdwejyHP2NVwCS92rQ9cwTS/Va6FtGrgG+Jq+tH/zpYlXvUJa4CpoH3/GoP91BpGl0BR4F1dgX0MFYFTI+rP3r/xpHqTGoRVwHT4+ocM3hW7+rVamLRmq8+FqwKmAf2UHFExMf7gsDZu7KzBFgVMDeu+hSuS6yOYKvSorSQjF4FTNerq1a1kwBnLmtrgCsVgF4FTPLVc5xuOStWxafH4quAyTXWI3g+G1fOYit5AMBcsPgUA1HXjYBdwGpXVwBWBXzJPdb4zN/9qPJ3qHhcChh7sCpgeh7gHFGadypgn/17iPwq4Mt8dVZax83rXuN8hVUBs331caNq3LzWun/tXseDVQGTfbXHTQOs6OpeZ/6/WMVxtbliVcD/DAb/FQwICAgICAgICPhi8C+OLBiTDiJqoQAAAABJRU5ErkJggg==';
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
 let photos={};try{photos=JSON.parse(localStorage.getItem('photos'))||{}}catch(e){}
 const standalone=!window.claude&&!window.hotelApi;
@@ -181,7 +182,11 @@ show('Food menu');
     const infoSave=el('button','Save'),infoHotel=el('button','Edit the Hotel info lines');
     infoSave.onclick=()=>db.doc('settings/info').set(Object.fromEntries(infoFields.map(f=>[f.key,f.t.value.trim().slice(0,1500)]))).then(()=>{say('Saved. Guests see the change straight away.');reloadPreview()}).catch(()=>say('Could not save.'));
     infoHotel.onclick=()=>{sec='Content';sel.value='Hotel info';load();window.adminRender()};
-    infoLi.append(...infoFields.map(f=>f.l),infoSave,infoHotel);
+    const qrBox=el('div');qrBox.style.cssText='margin-top:1rem;text-align:center';
+    const qrImg=el('img');qrImg.src=QR;qrImg.alt='QR code for the guest app';qrImg.style.cssText='width:100%;max-width:16rem;image-rendering:pixelated;background:#fff';
+    const qrDl=el('a','Download QR code');qrDl.href=QR;qrDl.download='kamwe-kamwe-qr.png';qrDl.style.cssText='display:block;margin-top:.5rem';
+    qrBox.append(el('strong','Guest app QR code'),el('p','Print it and place it at reception, in rooms and on tables.'),qrImg,qrDl);
+    infoLi.append(...infoFields.map(f=>f.l),infoSave,infoHotel,qrBox);
     window.loadInfo=()=>infoFields.forEach(f=>{if(!f.t.matches(':focus'))f.t.value=(window.hotelInfo&&window.hotelInfo[f.key])||''});window.loadInfo();
     const top=(head,deals)=>{const bar2=el('li');['Requests','Content','Info','Photos','Preview','Availability','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
       return sec==='Info'?[bar2,infoLi]:sec==='Preview'?[bar2,previewLi]:sec==='Photos'?[bar2,...photoRows()]:sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,previewLi,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
@@ -297,7 +302,7 @@ show('Food menu');
     list.dataset.v='';list.replaceChildren(...(names.length?names.map(n=>{const li=el('li'),d=el('div',n),v=el('button','View'),x=el('button','Remove');v.className='go';
       v.onclick=()=>{open(favs[n]);mark('')};x.onclick=()=>{delete favs[n];keepFavs();favourites()};li.append(d,v,x);return li}):[el('li','Tap ♡ beside a dish, room or service to save it here.')]))};
   const orders=()=>{open('Food menu');list.hidden=true;if(!cart.length&&!sent.length){list.hidden=false;list.className='';list.replaceChildren(el('li','You have no orders yet. Add something from the menu.'))}};
-  const panel=rows=>{open('Food menu');document.getElementById('dates').hidden=true;list.className='';list.dataset.v='';list.replaceChildren(...rows);mark('Menu')};
+  const panel=rows=>{window.stopScan&&window.stopScan();open('Food menu');document.getElementById('dates').hidden=true;list.className='';list.dataset.v='';list.replaceChildren(...rows);mark('Menu')};
   const row=(text,label,fn)=>{const li=el('li',text);if(label){const b=el('button',label);b.className='go';b.onclick=fn;li.append(b)}return li};
   const back=()=>row('','Back to menu',more),info=t=>panel([row(t),back()]);
   const dialog=id=>{const d=document.getElementById(id);d.returnValue='';d.showModal()};
@@ -313,11 +318,42 @@ show('Food menu');
   const remove=()=>panel([row('Delete your account? This removes your saved name, phone number, shared location, favourites and address from this app. Orders you already placed stay with the hotel, including the name and phone number you gave.'),
     row('','Yes, delete my account',async()=>{try{if(window.wipe)await window.wipe();localStorage.removeItem('favs');localStorage.removeItem('address')}catch(e){return info('Your account could not be deleted. Please try again.')}
       favs={};document.getElementById('spot').value='';logout();info('Your account details were deleted.')}),back()]);
+  const qrPanel=()=>{const li=el('li'),i=el('img');i.src=QR;i.alt='QR code to open the Kamwe Kamwe app';
+    i.style.cssText='width:100%;max-width:18rem;margin:0 auto;display:block;image-rendering:pixelated;background:#fff';li.style.display='block';li.append(i);
+    panel([row('Scan this code with another phone to open the Kamwe Kamwe app.'),li,back()])};
+  const handleScan=text=>{text=String(text).trim().slice(0,200);
+    if(/^https?:\/\//i.test(text)){try{const u=new URL(text);if(u.origin===location.origin){location.href=u.href;return}}catch(e){}
+      return info('This QR code links to another website, so it was not opened: '+text)}
+    const spot=document.getElementById('spot');spot.value=text;try{localStorage.setItem('address',text)}catch(e){}
+    info('Scanned: '+text+'. This is now your delivery spot for orders.')};
+  const qrScan=async()=>{
+    const v=el('video'),li=el('li'),msg=el('p','Point the camera at a QR code, for example the one in your room.');
+    v.setAttribute('playsinline','');v.muted=true;v.style.cssText='width:100%;max-width:24rem;border-radius:.75rem;background:#000;margin:0 auto;display:block';
+    li.style.display='block';li.append(v,msg);panel([li,back()]);
+    let stream=null,alive=true;
+    const stop=()=>{alive=false;if(stream)stream.getTracks().forEach(t=>t.stop());window.stopScan=null};
+    window.stopScan=stop;
+    const done=text=>{stop();handleScan(text)};
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+      if(!alive){stream.getTracks().forEach(t=>t.stop());return}
+      v.srcObject=stream;await v.play();
+      let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
+      if(!det){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';sc.onload=ok;sc.onerror=no;document.head.append(sc)})}
+      const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+      const tick=async()=>{if(!alive)return;
+        try{if(v.readyState>=2&&v.videoWidth){
+          if(det){const r=await det.detect(v);if(r.length&&r[0].rawValue)return done(r[0].rawValue)}
+          else{cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const d=cx.getImageData(0,0,cv.width,cv.height),c=window.jsQR(d.data,d.width,d.height);if(c&&c.data)return done(c.data)}}}catch(e){}
+        setTimeout(tick,250)};
+      tick();
+    }catch(e){stop();info('The camera could not start. Allow camera access in your browser settings, or type your room number under Menu, then Address.')}
+  };
   const more=()=>{panel([['Personal info',()=>dialog('account')],['Profile',()=>info(window.who?'Signed in as '+window.who:'You have not signed up yet.')],['My orders',()=>{go.Orders();mark('Orders')}],['Track order',()=>status(false)],['Notifications',()=>status(true)],
-    ['QR scan',()=>info('QR scanning is coming soon.')],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info((window.hotelInfo&&window.hotelInfo.refer)||'Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
+    ['QR scan',qrScan],['Share app QR',qrPanel],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info((window.hotelInfo&&window.hotelInfo.refer)||'Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
   try{document.getElementById('spot').value=localStorage.getItem('address')||''}catch(e){}
   const go={Home:()=>open('Showroom'),Favourites:favourites,Orders:orders,Menu:()=>more()};
-  const mark=k=>[...bar.children].forEach(b=>b.setAttribute('aria-current',b.dataset.k===k));
+  const mark=k=>{window.stopScan&&window.stopScan();[...bar.children].forEach(b=>b.setAttribute('aria-current',b.dataset.k===k))};
   Object.keys(go).forEach(k=>{const b=el('button',k);b.dataset.k=k;if(k==='Menu'){const i=el('span','☰');i.setAttribute('aria-hidden','true');i.style.cssText='display:block;font-size:1.4rem;line-height:1.1';b.prepend(i)}b.onclick=()=>{go[k]();mark(k);scrollTo(0,0)};bar.append(b)});
   nav.addEventListener('click',e=>{if(e.isTrusted)mark('')});
   document.querySelector('main').append(bar);mark('');
