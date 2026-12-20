@@ -160,7 +160,12 @@ show('Food menu');
     previewLi.append(el('small','This is the customer page as guests see it. It refreshes after you save. '),pr,fs,pf);
     const top=(head,deals)=>{const bar2=el('li');['Requests','Content','Photos','Preview','Availability','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
       return sec==='Preview'?[bar2,previewLi]:sec==='Photos'?[bar2,...photoRows()]:sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,previewLi,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
-    if(!await user.isOwner()||!/admin/i.test(location.pathname))return;window.isAdmin=true;refresh();
+    if(!await user.isOwner())return;
+    const inAdmin=/admin/i.test(location.pathname);let embedded=false;
+    try{embedded=window.parent!==window&&/admin/i.test(window.parent.location.pathname)}catch(e){}
+    if(!inAdmin&&!embedded)return;
+    window.isAdmin=true;refresh();
+    if(!inAdmin)return;
     let docs=[],open=false;
     const tab=el('button','Admin');nav.append(tab);
     const render=()=>{
