@@ -353,6 +353,13 @@ function viewPhoto(name,input){
   .menu{grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:1.25rem}
   .menu .pic{max-width:17rem}
   .menu li{font-size:1.15rem}
+}
+.big .pic{width:100%;height:22rem;border-radius:.75rem}
+.big .pic img{width:100%;height:100%;object-fit:cover}
+.big li{font-size:1.1rem}
+@media (min-width:700px){
+  .big .pic{height:34rem}
+  .big li{font-size:1.2rem}
 }`;
   document.head.append(st);
 })();
