@@ -158,8 +158,17 @@ show('Food menu');
     const reloadPreview=()=>{try{pf.contentWindow.location.reload()}catch(e){pf.src='/'}};
     pr.onclick=reloadPreview;previewLi.style.display='block';const fs=el('button','Full screen');fs.onclick=()=>{(pf.requestFullscreen||pf.webkitRequestFullscreen||(()=>{})).call(pf)};
     previewLi.append(el('small','This is the customer page as guests see it. It refreshes after you save. '),pr,fs,pf);
-    const top=(head,deals)=>{const bar2=el('li');['Requests','Content','Photos','Preview','Availability','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
-      return sec==='Preview'?[bar2,previewLi]:sec==='Photos'?[bar2,...photoRows()]:sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,previewLi,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
+    const infoLi=el('li');infoLi.style.display='block';
+    const mkField=(label,key,rows)=>{const l=el('label',label),t=el('textarea');t.rows=rows;t.style.cssText='width:100%;font:inherit;display:block;margin:.3rem 0 .9rem';t.setAttribute('aria-label',label);l.style.display='block';l.append(t);return{l,t,key}};
+    const infoFields=[mkField('Hotel address (shown to guests under Menu, then Address)','address',2),mkField('Refer and earn message','refer',5),mkField('Coupons and offers message (deals, coupon codes)','offers',6)];
+    const infoSave=el('button','Save'),infoHotel=el('button','Edit the Hotel info lines');
+    infoSave.onclick=()=>db.doc('settings/info').set(Object.fromEntries(infoFields.map(f=>[f.key,f.t.value.trim().slice(0,1500)]))).then(()=>{say('Saved. Guests see the change straight away.');reloadPreview()}).catch(()=>say('Could not save.'));
+    infoHotel.onclick=()=>{sec='Content';sel.value='Hotel info';load();window.adminRender()};
+    infoLi.append(...infoFields.map(f=>f.l),infoSave,infoHotel);
+    window.loadInfo=()=>infoFields.forEach(f=>{if(!f.t.matches(':focus'))f.t.value=(window.hotelInfo&&window.hotelInfo[f.key])||''});window.loadInfo();
+    const top=(head,deals)=>{const bar2=el('li');['Requests','Content','Info','Photos','Preview','Availability','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
+      return sec==='Info'?[bar2,infoLi]:sec==='Preview'?[bar2,previewLi]:sec==='Photos'?[bar2,...photoRows()]:sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,previewLi,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
+    db.doc('settings/info').onSnapshot(s=>{window.hotelInfo=s.exists?s.data():{};if(window.loadInfo)window.loadInfo()},()=>{});
     if(!await user.isOwner())return;
     const inAdmin=/admin/i.test(location.pathname);let embedded=false;
     try{embedded=window.parent!==window&&/admin/i.test(window.parent.location.pathname)}catch(e){}
@@ -279,16 +288,16 @@ show('Food menu');
     try{const items=(await window.getOrders()).map(x=>({...x,s:x.status||(x.done?'Done':'New')})).filter(x=>!only||x.s!=='New').reverse();
       panel([...(items.length?items.map(x=>row(x.t.split(' | ')[0]+': '+x.s)):[row(only?'No updates yet.':'You have no orders yet.')]),back()])}catch(e){info('Could not load your orders. Try again.')}};
   const address=()=>{const i=el('input'),spot=document.getElementById('spot');i.value=spot.value;i.placeholder='Room number or address';i.setAttribute('aria-label',i.placeholder);
-    const li=row('','Save address',()=>{spot.value=i.value.trim();try{localStorage.setItem('address',spot.value)}catch(e){}info('Address saved.')});li.prepend(i);panel([li,back()])};
+    const li=row('','Save address',()=>{spot.value=i.value.trim();try{localStorage.setItem('address',spot.value)}catch(e){}info('Address saved.')});li.prepend(i);panel([...(window.hotelInfo&&window.hotelInfo.address?[row('Hotel address: '+window.hotelInfo.address)]:[]),li,back()])};
   const message=()=>{const i=el('input');i.placeholder='Write to the hotel';i.setAttribute('aria-label',i.placeholder);
     const li=row('','Send',()=>{const t=i.value.trim();if(!t||needAccount())return;sent.push('Message: '+t);draw();info('Message added to the hotel’s requests. Check the line at the top to confirm it was sent.')});li.prepend(i);panel([li,back()])};
-  const offers=()=>info('Current offers: food '+(disc['Food menu']||0)+'% off, rooms '+(disc['Book a room']||0)+'% off. Coupon codes are not available yet.');
+  const offers=()=>info('Current offers: food '+(disc['Food menu']||0)+'% off, rooms '+(disc['Book a room']||0)+'% off. '+((window.hotelInfo&&window.hotelInfo.offers)||'Coupon codes are not available yet.'));
   const logout=()=>{const live=document.getElementById('live');if(live.textContent==='Stop sharing')live.click();cart=[];drawCart();window.signOut();info('You are logged out of this app. You are still signed in to Claude.')};
   const remove=()=>panel([row('Delete your account? This removes your saved name, phone number, shared location, favourites and address from this app. Orders you already placed stay with the hotel, including the name and phone number you gave.'),
     row('','Yes, delete my account',async()=>{try{if(window.wipe)await window.wipe();localStorage.removeItem('favs');localStorage.removeItem('address')}catch(e){return info('Your account could not be deleted. Please try again.')}
       favs={};document.getElementById('spot').value='';logout();info('Your account details were deleted.')}),back()]);
   const more=()=>{panel([['Personal info',()=>dialog('account')],['Profile',()=>info(window.who?'Signed in as '+window.who:'You have not signed up yet.')],['My orders',()=>{go.Orders();mark('Orders')}],['Track order',()=>status(false)],['Notifications',()=>status(true)],
-    ['QR scan',()=>info('QR scanning is coming soon.')],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info('Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
+    ['QR scan',()=>info('QR scanning is coming soon.')],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info((window.hotelInfo&&window.hotelInfo.refer)||'Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
   try{document.getElementById('spot').value=localStorage.getItem('address')||''}catch(e){}
   const go={Home:()=>open('Showroom'),Favourites:favourites,Orders:orders,Menu:()=>more()};
   const mark=k=>[...bar.children].forEach(b=>b.setAttribute('aria-current',b.dataset.k===k));
