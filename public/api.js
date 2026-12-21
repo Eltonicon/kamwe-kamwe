@@ -25,8 +25,9 @@
     return r.json();
   }
 
-  // Calls the callback now and then again whenever the data changes (checked every 4 seconds).
-  function watch(fetcher, cb, err) {
+  // Calls the callback now and then again whenever the data changes.
+  // Guests check settings and photos less often, so the page stays light on mobile data.
+  function watch(fetcher, cb, err, ms) {
     let last;
     const tick = async () => {
       try {
@@ -38,12 +39,13 @@
       }
     };
     tick();
-    const timer = setInterval(() => { if (!document.hidden) tick(); }, 4000);
+    const timer = setInterval(() => { if (!document.hidden) tick(); }, ms || 4000);
     return () => clearInterval(timer);
   }
 
   const enc = encodeURIComponent;
   const docSnap = d => ({ exists: d !== null, data: () => (d === null ? undefined : d) });
+  const slow = path => !token && path.startsWith('settings/');
 
   const db = {
     doc(path) {
@@ -55,7 +57,7 @@
         get: async () => docSnap(await fetchDoc()),
         set: data => call('PUT', '/api/doc?path=' + enc(path), data),
         delete: () => call('DELETE', '/api/doc?path=' + enc(path)),
-        onSnapshot: (cb, err) => watch(fetchDoc, d => cb(docSnap(d)), err)
+        onSnapshot: (cb, err) => watch(fetchDoc, d => cb(docSnap(d)), err, slow(path) ? 15000 : 4000)
       };
     },
     collection(path) {
@@ -63,7 +65,8 @@
         onSnapshot: (cb, err) => watch(
           () => call('GET', '/api/col?path=' + enc(path)),
           rows => cb({ docs: rows.map(r => ({ id: r.id, data: () => r.data })) }),
-          err
+          err,
+          slow(path) ? 30000 : 4000
         )
       };
     }
