@@ -384,7 +384,7 @@ function detail(name,priceText,desc,addFn){
 function viewPhoto(name,input){
   const d=document.getElementById('photo'),i=document.getElementById('pimg'),c=document.getElementById('pchange');
   i.src=photos[name];i.alt=name;i.onclick=()=>d.close();
-  c.hidden=!window.isAdmin||name.includes('::');c.onclick=()=>{d.close();input.click()};d.showModal();
+  c.hidden=true;c.onclick=()=>{d.close();input.click()};d.showModal();
 }
 ;
 (()=>{
