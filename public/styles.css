@@ -163,3 +163,4 @@ body.admin-mode #bar{border-top-color:#047857}
 body.admin-mode #bar button:nth-child(n){background:#e3f6e8;color:#064e3b}
 body.admin-mode #bar button[aria-current="true"]:nth-child(n){background:var(--grad);color:#fff}
 body.admin-mode button[aria-label^="Favourite"]{color:#047857;border-color:#047857}
+body:not(.admin-mode) #pchange{display:none!important}
