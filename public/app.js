@@ -55,7 +55,7 @@ function show(tab){current=tab;list.dataset.v=tab;list.hidden=false;
   document.getElementById('dates').hidden=tab!=='Book a room';
   list.replaceChildren(...data[tab].map(([name,note,action,desc])=>{
     const li=el('li'),d=el('div',name);if(note===undefined){li.className='cat';li.append(el('h2',name));return li}d.append(el('small',price(tab,note)));if(tab!=='Hotel info')li.append(pic(name,tab));li.append(d);if(action)li.append(heart(name,tab));
-    if(action){const b=el('button',action);b.className='go';const add=()=>{let item=name;if(action==='Book'){const a=document.getElementById('in').value,z=document.getElementById('out').value,m=document.getElementById('msg');if(!a||!z||z<=a){m.textContent='Choose a check-in date and a later check-out date.';return}m.textContent='';item=name+', '+a+' to '+z}if(disc[tab])item+=', '+disc[tab]+'% off';const m=/UGX ([\d,]+)/.exec(price(tab,note));if(!m){if(needAccount())return;sent.push(item);draw();return}const nights=action==='Book'?(new Date(document.getElementById('out').value)-new Date(document.getElementById('in').value))/864e5:1;cart.push({item,cost:+m[1].replace(/,/g,'')*nights,food:action==='Order'});drawCart()};b.onclick=()=>action==='Order'?detail(name,price(tab,note),desc,add):add();if(action==='Order'&&soldOut.includes(name)){b.disabled=true;b.textContent='Not available';b.onclick=null;li.style.opacity='.6'}li.append(b)}
+    if(action){const b=el('button',window.ADMIN_MODE?'Edit':action);b.className='go';const add=()=>{let item=name;if(action==='Book'){const a=document.getElementById('in').value,z=document.getElementById('out').value,m=document.getElementById('msg');if(!a||!z||z<=a){m.textContent='Choose a check-in date and a later check-out date.';return}m.textContent='';item=name+', '+a+' to '+z}if(disc[tab])item+=', '+disc[tab]+'% off';const m=/UGX ([\d,]+)/.exec(price(tab,note));if(!m){if(needAccount())return;sent.push(item);draw();return}const nights=action==='Book'?(new Date(document.getElementById('out').value)-new Date(document.getElementById('in').value))/864e5:1;cart.push({item,cost:+m[1].replace(/,/g,'')*nights,food:action==='Order'});drawCart()};b.onclick=()=>window.ADMIN_MODE?window.editSection?.(tab):action==='Order'?detail(name,price(tab,note),desc,add):add();if(!window.ADMIN_MODE&&action==='Order'&&soldOut.includes(name)){b.disabled=true;b.textContent='Not available';b.onclick=null;li.style.opacity='.6'}li.append(b)}
     return li}));
 }
 function draw(){log.replaceChildren(el('strong','Your requests'),...sent.map(n=>el('p',n)))}
@@ -133,7 +133,7 @@ show('Food menu');
       if(!name||!(price>0)){say('Enter a dish name and a price.');return}
       add.disabled=true;try{let photo='';if(df.files[0]){const m=await createImageBitmap(df.files[0]),c=el('canvas'),s=Math.min(1,400/m.width,400/m.height);c.width=m.width*s;c.height=m.height*s;c.getContext('2d').drawImage(m,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.65)}
         await db.doc(dishCol+'/d'+Date.now()).set({name,price,photo,desc:dd.value.trim().slice(0,300)});dn.value=dp.value=dd.value=df.value='';say('Dish added.')}catch(e){say('The dish was not added. Try a smaller photo.')}add.disabled=false};
-    const dishRows=()=>[form,...dishes.map(x=>{const li=el('li',x.name+', UGX '+Number(x.price).toLocaleString('en-US')),b=el('button','Remove dish');b.onclick=()=>db.doc(dishCol+'/'+x.id).delete().catch(()=>say('Could not remove the dish.'));li.append(b);return li})];
+    const dishRows=()=>[form,...dishes.map(x=>{const li=el('li',x.name+', UGX '+Number(x.price).toLocaleString('en-US')),b=el('button','Remove dish');b.onclick=()=>db.doc(dishCol+'/'+x.id).delete().catch(()=>say('Could not remove the dish.'));const p=el('input');p.value=x.price;p.inputMode='numeric';p.setAttribute('aria-label','Price of '+x.name);const sv=el('button','Save price');sv.onclick=()=>{const v=+p.value.replace(/[,\s]/g,'');if(!(v>0)){say('Enter a price.');return}const{id,...dish}=x;db.doc(dishCol+'/'+id).set({...dish,price:v}).then(()=>say('Price saved.')).catch(()=>say('Could not save the price.'))};li.append(p,sv,b);return li})];
     const tabs=['Food menu','Book a room','Services','Showroom','Hotel info'],defaults=JSON.parse(JSON.stringify(data)),contentCol='settings/content/items';let content={},sec='Requests';
     function parse(text){return text.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,80).map(l=>{if(l.startsWith('#'))return[l.replace(/^#+\s*/,'')];const p=l.split('|').map(s=>s.trim()),a=['Order','Book','Request'].includes(p[2])?p[2]:undefined;return a?[p[0],p[1]||'',a,p.slice(3).join(' | ')]:[p[0],p[1]||'']})}
     const serialize=rows=>rows.map(r=>r.length===1?'# '+r[0]:r[0]+' | '+r[1]+(r[2]?' | '+r[2]:'')+(r[3]?' | '+r[3]:'')).join('\n');
@@ -155,7 +155,7 @@ show('Food menu');
       return sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
     if(!await user.isOwner())return;window.isAdmin=!!window.ADMIN_MODE;refresh();   // editing happens in the admin app only
     let docs=[],open=false;
-    const tab=el('button','Admin');if(window.ADMIN_MODE)nav.append(tab);   // the Admin tab belongs to the admin app only
+    const tab=el('button','\u270f\ufe0f Manage');if(window.ADMIN_MODE){nav.prepend(tab);const ob=el('button','\ud83d\udd14 Orders');ob.onclick=()=>{sec='Requests';tab.click()};nav.prepend(ob);window.ordersTab=ob;window.editSection=t=>{sec='Content';sel.value=t;load();tab.click()}}   // the Admin tab belongs to the admin app only
     const render=()=>{
       if(!open)return;
       const rows=docs.flatMap(d=>(d.data().items||[]).map((r,i)=>({d,r,i}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at)));
@@ -186,7 +186,7 @@ show('Food menu');
       else tab.setAttribute('aria-pressed','false');
     });
     db.collection('locations').onSnapshot(s=>{window.locs=Object.fromEntries(s.docs.map(x=>[x.id,x.data()]));render()},()=>say('Guest locations could not load.'));
-    db.collection('requests').onSnapshot(s=>{docs=s.docs;render()},()=>say('The dashboard could not load requests.'));
+    db.collection('requests').onSnapshot(s=>{docs=s.docs;if(window.ordersTab){const n=docs.flatMap(d=>d.data().items||[]).filter(r=>(r.status||(r.done?'Done':'New'))==='New').length;window.ordersTab.textContent='\ud83d\udd14 Orders'+(n?' ('+n+')':'')}render()},()=>say('The dashboard could not load requests.'));
   }catch(e){say(off)}
 })();
 ;
