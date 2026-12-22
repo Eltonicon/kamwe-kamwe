@@ -17,6 +17,7 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const MAX_BODY = 300 * 1024;               // largest single document
 const MAX_TOTAL_BYTES = 60 * 1024 * 1024;  // everything stored together
 const MAX_DOCS = 20000;
+const GUEST_LIMIT = 40 * 1024 * 1024;      // keeps the rest of the space for the hotel
 const TOKEN_HOURS = 12;
 
 if (!ADMIN_PASSWORD || ADMIN_PASSWORD.length < 8) {
@@ -100,6 +101,30 @@ function allowed(op, segs, who) {
   return false;
 }
 
+// ---------- orders: one change at a time, so nothing is overwritten ----------
+let queue = Promise.resolve();
+function changeItems(guest, b, admin) {
+  const job = queue.then(async () => {
+    const p = 'requests/' + guest;
+    let items = ((docs.get(p) || {}).items || []).slice();
+    if (b && Array.isArray(b.add)) {
+      if (!b.add.length || b.add.length > 30 || items.length + b.add.length > 200 || !b.add.every(x => x && typeof x.t === 'string' && x.t.length <= 400)) return 400;
+      for (const x of b.add) items.push({ t: x.t, who: String(x.who || '').slice(0, 100), at: new Date().toISOString(), status: 'New', done: false });
+    } else {
+      if (!admin) return 403;
+      const x = b && items[b.i];
+      if (!x || x.at !== b.at || x.t !== b.t) return 409;
+      if (b.remove) items.splice(b.i, 1);
+      else if (['New', 'In progress', 'Done', 'Cancelled'].includes(b.status)) items[b.i] = { ...x, status: b.status };
+      else return 400;
+    }
+    await putDoc(p, { items });
+    return 200;
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+
 // ---------- simple rate limits ----------
 const hits = new Map();
 function recent(key, windowMs) {
@@ -177,15 +202,27 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/login' && req.method === 'POST') {
       if (recent('login:' + ip, 60000).length >= 5) return send(res, 429, { error: 'Too many attempts. Wait a minute.' });
+      if (recent('login:all', 60000).length >= 50) return send(res, 429, { error: 'Too many attempts. Wait a minute.' });
+      record('login:' + ip); record('login:all');   // counted before anything else, so parallel tries cannot slip through
       const body = await readBody(req);
       if (!body || typeof body.password !== 'string' || !safeEqual(body.password, ADMIN_PASSWORD)) {
-        record('login:' + ip);
         return send(res, 401, { error: 'Wrong password' });
       }
       return send(res, 200, { token: makeToken() });
     }
 
     if (url.pathname === '/api/me' && req.method === 'GET') return send(res, 200, { isOwner: who.admin });
+
+    if (url.pathname === '/api/items' && req.method === 'POST') {
+      const guest = url.searchParams.get('guest') || '';
+      if (!GUEST_RE.test(guest) || !(who.admin || who.guest === guest)) return send(res, 403, { error: 'Not allowed' });
+      if (!who.admin) {
+        if (recent('write:' + ip, 60000).length >= 120 || totalBytes > GUEST_LIMIT) return send(res, 429, { error: 'Too many changes.' });
+        record('write:' + ip);
+      }
+      const status = await changeItems(guest, await readBody(req), who.admin);
+      return send(res, status, { ok: status === 200 });
+    }
 
     if (url.pathname === '/api/doc' || url.pathname === '/api/col') {
       const p = url.searchParams.get('path') || '';
@@ -206,12 +243,15 @@ const server = http.createServer(async (req, res) => {
       if (isDoc && (req.method === 'PUT' || req.method === 'DELETE')) {
         if (!allowed('write', segs, who)) return send(res, 403, { error: 'Not allowed' });
         if (!who.admin) {
-          if (recent('write:' + ip, 60000).length >= 300) return send(res, 429, { error: 'Too many changes. Wait a minute.' });
+          if (recent('write:' + ip, 60000).length >= 120) return send(res, 429, { error: 'Too many changes. Wait a minute.' });
           record('write:' + ip);
+          // Guests may only save their own location and profile; orders go through /api/items.
+          if (segs[0] === 'requests' || (segs[0] === 'data' && p !== 'data/users/' + who.guest + '/profile')) return send(res, 403, { error: 'Not allowed' });
         }
         if (req.method === 'DELETE') { await deleteDoc(p); return send(res, 200, { deleted: true }); }
         const body = await readBody(req);
         if (body === null || typeof body !== 'object' || Array.isArray(body)) return send(res, 400, { error: 'Send a JSON object' });
+        if (!who.admin && (JSON.stringify(body).length > 2000 || totalBytes > GUEST_LIMIT)) return send(res, 413, { error: 'Too big' });
         await putDoc(p, body);
         return send(res, 200, body);
       }
