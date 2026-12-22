@@ -214,7 +214,7 @@ show('Food menu');
   window.setGuest=p=>{window.who=p.name+', '+p.phone;name.value=p.name;phone.value=p.phone;btn.hidden=true};
   window.needAccount=()=>{if(window.who)return false;box.returnValue='';box.showModal();return true};
   window.signOut=()=>{window.who='';name.value=phone.value='';btn.textContent='Sign up or sign in';btn.hidden=false};
-  btn.onclick=()=>{box.returnValue='';box.showModal()};document.querySelector('h1').after(btn);
+  btn.onclick=()=>{box.returnValue='';box.showModal()};document.querySelector('h1').after(btn);btn.hidden=!!window.ADMIN_MODE;
   box.onclose=()=>{otp.value='';demo.textContent='';if(box.returnValue!=='save'||!name.value.trim()||!phone.value.trim())return;const p={name:name.value.trim(),phone:phone.value.trim()};window.setGuest(p);window.saveProfile?.(p);
     const ask=document.getElementById('locask'),live=document.getElementById('live');if(!live.hidden&&live.textContent==='Share my live location'){ask.returnValue='';ask.showModal()}};
   document.getElementById('locask').onclose=e=>{if(e.target.returnValue==='yes')document.getElementById('live').click()};
@@ -247,7 +247,7 @@ show('Food menu');
   const more=()=>{panel([['Personal info',()=>dialog('account')],['Profile',()=>info(window.who?'Signed in as '+window.who:'You have not signed up yet.')],['My orders',()=>{go.Orders();mark('Orders')}],['Track order',()=>status(false)],['Notifications',()=>status(true)],
     ['QR scan',()=>info('QR scanning is coming soon.')],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info('Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
   try{document.getElementById('spot').value=localStorage.getItem('address')||''}catch(e){}
-  const go={Home:()=>open('Showroom'),Favourites:favourites,Orders:orders,Menu:()=>more()};
+  const go={Home:()=>open('Showroom'),Favourites:favourites,Orders:()=>window.ADMIN_MODE&&window.ordersTab?window.ordersTab.click():orders(),Menu:()=>more()};
   const mark=k=>[...bar.children].forEach(b=>b.setAttribute('aria-current',b.dataset.k===k));
   Object.keys(go).forEach(k=>{const b=el('button',k);b.dataset.k=k;if(k==='Menu'){const i=el('span','☰');i.setAttribute('aria-hidden','true');i.style.cssText='display:block;font-size:1.4rem;line-height:1.1';b.prepend(i)}b.onclick=()=>{go[k]();mark(k);scrollTo(0,0)};bar.append(b)});
   nav.addEventListener('click',e=>{if(e.isTrusted)mark('')});
