@@ -155,7 +155,7 @@ show('Food menu');
       return sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
     if(!await user.isOwner())return;window.isAdmin=true;refresh();
     let docs=[],open=false;
-    const tab=el('button','Admin');nav.append(tab);
+    const tab=el('button','Admin');if(window.ADMIN_MODE)nav.append(tab);   // the Admin tab belongs to the admin app only
     const render=()=>{
       if(!open)return;
       const rows=docs.flatMap(d=>(d.data().items||[]).map((r,i)=>({d,r,i}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at)));
