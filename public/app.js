@@ -21,7 +21,7 @@ function pic(name,tab){
   i.onchange=async()=>{try{
     const b=await createImageBitmap(i.files[0]),c=el('canvas'),s=Math.min(1,640/b.width);
     c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
-    photos[name]=c.toDataURL('image/jpeg',.7);window.sharePhoto?.(name,photos[name]);show(tab);
+    photos[name]=c.toDataURL('image/jpeg',.7);window.sharePhoto?.(name,photos[name]);if(window.adminOpen)window.adminRender();else show(tab);
     if(standalone){const a=document.createElement('a');a.href=photos[name];a.download=slug(name)+'.jpg';document.body.append(a);a.click();a.remove();
       document.getElementById('status').textContent='Photo saved on this device. To show it to guests, upload the downloaded file '+slug(name)+'.jpg into the images folder on GitHub.'}
     localStorage.setItem('photos',JSON.stringify(photos));
@@ -146,14 +146,14 @@ show('Food menu');
     saveBtn.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).set({tab:sel.value,text:ta.value}).then(()=>say('Saved. Guests see the change straight away.')).catch(()=>say('Could not save the changes.'));
     reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>say('Original content restored.')).catch(()=>say('Could not restore the content.'));
     db.collection(contentCol).onSnapshot(s=>{content={};s.docs.forEach(x=>{const d=x.data();if(typeof d.text==='string'&&tabs.includes(d.tab))content[d.tab]=d.text});rebuild();if(!ta.matches(':focus'))load();refresh()},()=>say('Edited content could not be loaded.'));
-    window.sharePhoto=(name,url)=>db.doc('settings/photos/items/'+name.replace(/\W/g,'_').slice(0,80)).set({name,photo:url}).catch(()=>say('The photo was saved on this device only.'));
+    window.sharePhoto=(name,url)=>{const x=dishes.find(d=>d.name===name);if(x){const{id,...dish}=x;db.doc(dishCol+'/'+id).set({...dish,photo:url}).catch(()=>say('The dish photo was not saved.'))}return db.doc('settings/photos/items/'+name.replace(/\W/g,'_').slice(0,80)).set({name,photo:url}).catch(()=>say('The photo was saved on this device only.'))};
     db.collection('settings/photos/items').onSnapshot(s=>{s.docs.forEach(x=>{const d=x.data();if(typeof d.name==='string'&&String(d.photo||'').startsWith('data:image/'))photos[d.name]=d.photo});refresh()},()=>{});
     db.doc('settings/soldout').onSnapshot(s=>{soldOut=s.exists&&Array.isArray(s.data().names)?s.data().names:[];refresh()},()=>{});
     const stockRows=()=>data['Food menu'].filter(r=>r[2]==='Order').map(r=>{const out=soldOut.includes(r[0]),li=el('li',r[0]+(out?': not available':': available')),b=el('button',out?'Mark available':'Mark not available');
       b.onclick=()=>{b.disabled=true;db.doc('settings/soldout').set({names:out?soldOut.filter(n=>n!==r[0]):[...soldOut,r[0]]}).catch(()=>{b.disabled=false;say('Could not update availability.')})};li.append(b);return li});
     const top=(head,deals)=>{const bar2=el('li');['Requests','Availability','Content','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
       return sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
-    if(!await user.isOwner())return;window.isAdmin=true;refresh();
+    if(!await user.isOwner())return;window.isAdmin=!!window.ADMIN_MODE;refresh();   // editing happens in the admin app only
     let docs=[],open=false;
     const tab=el('button','Admin');if(window.ADMIN_MODE)nav.append(tab);   // the Admin tab belongs to the admin app only
     const render=()=>{
