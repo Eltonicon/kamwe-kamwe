@@ -27,8 +27,10 @@
 
   // Calls the callback now and then again whenever the data changes (checked every 4 seconds).
   function watch(fetcher, cb, err) {
-    let last;
+    let last, busy = false;
     const tick = async () => {
+      if (busy) return;          // on a slow connection, wait for the last download to finish
+      busy = true;
       try {
         const v = await fetcher();
         const j = JSON.stringify(v);
@@ -36,6 +38,7 @@
       } catch (e) {
         if (last !== 'error') { last = 'error'; if (err) err(e); }
       }
+      busy = false;
     };
     tick();
     const timer = setInterval(() => { if (!document.hidden) tick(); }, 4000);
