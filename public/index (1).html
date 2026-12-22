@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kamwe Kamwe Hotel &amp; Spa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14213d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kamwe Kamwe">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&family=Great+Vibes&display=swap" rel="stylesheet">
+<!-- Customer page: photos can be viewed, never added or changed. -->
+<style>#list input[type=file],#pchange{display:none!important}</style>
+<script>document.addEventListener('click', e => { if (e.target.matches && e.target.matches('input[type=file], #pchange')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);</script>
+</head>
+<body>
+<div id="splash" role="presentation"><div id="dish" aria-hidden="true">🍛</div><h2><span class="nm">Kamwe Kamwe</span><span class="sub">Hotel &amp; Spa</span></h2><p>Tap to skip</p></div>
+<main>
+<div id="top"><input id="search" type="search" placeholder="🔍 Search food, rooms, services" aria-label="Search the whole app"></div>
+<h1><span class="nm">Kamwe Kamwe</span><span class="sub">Hotel &amp; Spa</span></h1>
+<p id="status" role="status">Connecting…</p>
+<nav></nav>
+<div id="dates" hidden><label>Check in <input type="date" id="in"></label> <label>Check out <input type="date" id="out"></label><p id="msg" role="alert"></p></div>
+<ul id="list"></ul>
+<p><button id="live" hidden>Share my live location</button> <small id="livemsg" role="status"></small></p>
+<div id="where" hidden><p><label>Choose your delivery type <select id="dtype" onchange="document.getElementById('addr').hidden=this.selectedIndex>1"><option>Room delivery</option><option>Delivery outside the hotel</option><option>Eat at the restaurant</option><option>Pick up</option></select></label></p><p id="addr"><input id="spot" aria-label="Delivery location" placeholder="Room number or delivery address"> <button id="gps">Use my location</button></p><p id="wmsg" role="alert"></p></div>
+<section id="cart" aria-live="polite"></section>
+<details id="pay" hidden><summary>Pay by mobile money</summary><p><select id="net" aria-label="Mobile money network"><option>MTN</option><option>Airtel</option></select></p><img id="logo" height="48" alt="" hidden><p id="payto">The hotel has not added a payment number yet. Please pay at the front desk.</p>
+<input id="amt" inputmode="numeric" aria-label="Amount paid in UGX" placeholder="Amount paid (UGX)"> <input id="tx" aria-label="Transaction ID" placeholder="Transaction ID"> <button id="paid" class="go" disabled>Send payment details</button></details>
+<section id="log" aria-live="polite"></section>
+</main>
+<dialog id="langs" aria-label="Choose your language"><p>Choose your language</p><form method="dialog"><button value="0">English</button> <button value="1">Kiswahili</button> <button value="2">Luganda</button> <button value="3">Français</button></form></dialog>
+<dialog id="locask" aria-label="Location access"><form method="dialog"><p>Allow the hotel to see your location while this app is open? It is used to deliver your order. You can stop at any time.</p><button value="yes" class="go">Allow</button><button value="">Not now</button></form></dialog>
+<dialog id="account" aria-label="Sign up"><form method="dialog"><p>Sign up to order</p><input id="gname" required placeholder="Your name" aria-label="Your name"> <input id="gphone" type="tel" required placeholder="Phone number" aria-label="Phone number"><button type="button" id="send">Get code</button><p id="demo" role="status"></p><input id="otp" inputmode="numeric" maxlength="6" required placeholder="6-digit code" aria-label="6-digit code"><button value="save" id="verify" class="go">Verify and continue</button><button value="" formnovalidate>Cancel</button></form></dialog>
+<dialog id="detail" aria-label="Meal details"><div id="dbody"></div><form method="dialog"><button id="dadd" value="add" class="go">+ Add to order</button><button value="">Close</button></form></dialog>
+<dialog id="photo" aria-label="Photo"><img id="pimg" alt=""><form method="dialog"><button id="pchange" type="button" hidden>Change photo</button><button value="">Close</button></form></dialog>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>
