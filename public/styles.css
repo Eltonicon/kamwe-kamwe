@@ -153,3 +153,13 @@ body h1{border-radius:999px;padding:.7rem 1.25rem;margin:0 0 .75rem}
 }
 /* Admin: green and white background */
 body.admin-mode{background:linear-gradient(160deg,#ffffff 0%,#e3f6e8 50%,#b7e4c4 100%) fixed}
+/* Admin: green colours, so staff can tell it apart from the customer page */
+body.admin-mode{--grad:linear-gradient(135deg,#064e3b,#0f766e);--accent:#047857}
+body.admin-mode #top input{border-color:#047857}
+body.admin-mode nav button:nth-child(n){border-color:#047857}
+body.admin-mode li:nth-child(n):not(.cat){border-color:#a7d7b8;border-left-color:#047857}
+body.admin-mode .cat h2{color:#047857}
+body.admin-mode #bar{border-top-color:#047857}
+body.admin-mode #bar button:nth-child(n){background:#e3f6e8;color:#064e3b}
+body.admin-mode #bar button[aria-current="true"]:nth-child(n){background:var(--grad);color:#fff}
+body.admin-mode button[aria-label^="Favourite"]{color:#047857;border-color:#047857}
