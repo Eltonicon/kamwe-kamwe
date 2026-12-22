@@ -238,7 +238,13 @@ const server = http.createServer(async (req, res) => {
         for (const [k, v] of docs) {
           if (k.startsWith(prefix) && !k.slice(prefix.length).includes('/')) rows.push({ id: k.slice(prefix.length), data: v });
         }
-        return send(res, 200, rows);
+        // Unchanged lists (dishes with photos are large) are not sent again: the phone reuses its copy.
+        const text = JSON.stringify(rows), tag = '"' + crypto.createHash('sha1').update(text).digest('base64') + '"';
+        const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-cache', 'ETag': tag, 'Vary': 'Origin, Authorization, X-Guest-Id', 'X-Content-Type-Options': 'nosniff' };
+        if (ALLOWED_ORIGIN) headers['Access-Control-Allow-Origin'] = ALLOWED_ORIGIN;
+        if (String(req.headers['if-none-match'] || '').replace(/^W\//, '') === tag) { res.writeHead(304, headers); return res.end(); }
+        res.writeHead(200, headers);
+        return res.end(text);
       }
       if (isDoc && (req.method === 'PUT' || req.method === 'DELETE')) {
         if (!allowed('write', segs, who)) return send(res, 403, { error: 'Not allowed' });
