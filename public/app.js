@@ -5,10 +5,10 @@ const data={
 "Showroom":[["Rooms","Comfortable and well furnished"],["Garden and terrace","A peaceful place to relax"],["Restaurant and bar","Local and international meals"]],
 "Hotel info":[["Welcome","Your comfortable home in Kasese, the gateway to adventure. Ideal for tourists, hikers, safari guests, business travellers and families"],["Our spa","Relax with professional spa treatments"],["Restaurant and bar","Local and international meals served with warm Ugandan hospitality"],["Friendly staff","Ask us about tours and transport"],["Language","English"],["About us","Apartment-style stays in Kasese with a garden, terrace, bar and free WiFi"],["In your room","Balcony, private bathroom with shower and bidet, slippers, TV, wardrobe, air conditioning and soundproofing"],["Security and parking","24-hour security and free private parking on site"],["Families","Family rooms available"],["Location","Kasese, Western Uganda, about 2 km from Kasese Airport"],["Nearby","Rwenzori Mountains and Queen Elizabeth National Park"],["Check-in","15:00 to 18:00. Tell us your arrival time"],["Check-out","08:00 to 11:00"],["Front desk","Open 24 hours"],["Facilities","Spa, restaurant, bar, garden, free WiFi and parking"],["House rules","No smoking, pets or parties"],["Children","All ages welcome. No cots or extra beds"]]};
 const nav=document.querySelector('nav'),list=document.getElementById('list'),log=document.getElementById('log'),sent=[];
-const QR='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbwAAAG8AQAAAACNyy1yAAACMklEQVR42u2cO47kMAxEi4vJpRv0/Y81N5BOUBvoY9kT7QRLB08wGmpZLyEIdomkOqxfjf5HvxyAgICAgICAgICA/wzGHlXqsUTp/Br1vgGrAiaAsm1bxXsiyU1zZU3ODbbdsCpgGrhjppuizs/4eEbXYwNWBcwAv34uheReJVlSD/dqrAr4Sl+1FMWx51KUhlUB3wNOdSptJTDmth8bsCpgJtjnKf9SAp95zpoa9bkBqwLmaADfNcBSqmHJPR4bsCpgfn61XhMV71yrv0N9PVgVMAec+dWhRd2mOt0rt1HIrwLm++qZ+de9FnB58jnwVcAsX11hc4fTWcMq61WbyQF8FTA9rl4rTbdwejyHP2NVwCS92rQ9cwTS/Va6FtGrgG+Jq+tH/zpYlXvUJa4CpoH3/GoP91BpGl0BR4F1dgX0MFYFTI+rP3r/xpHqTGoRVwHT4+ocM3hW7+rVamLRmq8+FqwKmAf2UHFExMf7gsDZu7KzBFgVMDeu+hSuS6yOYKvSorSQjF4FTNerq1a1kwBnLmtrgCsVgF4FTPLVc5xuOStWxafH4quAyTXWI3g+G1fOYit5AMBcsPgUA1HXjYBdwGpXVwBWBXzJPdb4zN/9qPJ3qHhcChh7sCpgeh7gHFGadypgn/17iPwq4Mt8dVZax83rXuN8hVUBs331caNq3LzWun/tXseDVQGTfbXHTQOs6OpeZ/6/WMVxtbliVcD/DAb/FQwICAgICAgICPhi8C+OLBiTDiJqoQAAAABJRU5ErkJggg==';
 function el(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
 let photos={};try{photos=JSON.parse(localStorage.getItem('photos'))||{}}catch(e){}
 const standalone=!window.claude&&!window.hotelApi;
+if(standalone&&location.hash==='#edit')window.isAdmin=true;
 addEventListener('hashchange',()=>location.reload());
 const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const probed={};
@@ -21,7 +21,7 @@ function pic(name,tab){
   i.onchange=async()=>{try{
     const b=await createImageBitmap(i.files[0]),c=el('canvas'),s=Math.min(1,640/b.width);
     c.width=b.width*s;c.height=b.height*s;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
-    photos[name]=c.toDataURL('image/jpeg',.7);window.sharePhoto?.(name,photos[name]);if(window.adminOpen)window.adminRender();else show(tab);
+    photos[name]=c.toDataURL('image/jpeg',.7);window.sharePhoto?.(name,photos[name]);show(tab);
     if(standalone){const a=document.createElement('a');a.href=photos[name];a.download=slug(name)+'.jpg';document.body.append(a);a.click();a.remove();
       document.getElementById('status').textContent='Photo saved on this device. To show it to guests, upload the downloaded file '+slug(name)+'.jpg into the images folder on GitHub.'}
     localStorage.setItem('photos',JSON.stringify(photos));
@@ -30,22 +30,6 @@ function pic(name,tab){
   if(!window.isAdmin){l.textContent='No photo';l.style.cursor='default';return l}
   l.append(i);return l;
 }
-// ---- Showroom: more than one photo per item ----
-const extraKeys=name=>Object.keys(photos).filter(k=>k.startsWith(name+'::')).sort((a,b)=>parseInt(a.split('::')[1])-parseInt(b.split('::')[1]));
-async function saveExtra(name,file){
-  const b=await createImageBitmap(file),c=el('canvas'),sc=Math.min(1,800/b.width);
-  c.width=b.width*sc;c.height=b.height*sc;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
-  const k=name+'::'+Date.now();photos[k]=c.toDataURL('image/jpeg',.7);window.sharePhoto?.(k,photos[k]);
-}
-function gallery(name){
-  const g=el('div');g.className='gal';
-  extraKeys(name).forEach(k=>{const w=el('span'),m=el('img');w.className='gi';m.src=photos[k];m.alt=name;m.onclick=()=>viewPhoto(k,el('input'));w.append(m);
-    if(window.isAdmin){const x=el('button','✕');x.setAttribute('aria-label','Remove this photo');x.onclick=()=>{delete photos[k];window.removePhoto?.(k);if(window.adminOpen)window.adminRender();else show(current)};w.append(x)}
-    g.append(w)});
-  if(window.isAdmin){const l=el('label','+ Add more photos'),i=el('input');l.className='addmore';i.type='file';i.accept='image/*';i.multiple=true;i.style.display='none';
-    i.onchange=async()=>{try{for(const f of i.files)await saveExtra(name,f)}catch(e){log.prepend(el('p','A photo could not be saved. Try a smaller one.'))}
-      if(window.adminOpen)window.adminRender();else show(current)};l.append(i);g.append(l)}
-  return g}
 let disc={},due=0,current,soldOut=[];
 function price(tab,n){const p=disc[tab]||0,m=/UGX ([\d,]+)/.exec(n||'');return p&&m?n.replace(m[1],Math.round(+m[1].replace(/,/g,'')*(1-p/100)).toLocaleString('en-US'))+' ('+p+'% off)':n}
 let favs={};try{favs=JSON.parse(localStorage.getItem('favs'))||{}}catch(e){}
@@ -62,7 +46,7 @@ function drawCart(){
   go.onclick=()=>{if(needAccount())return;const to=document.getElementById('spot').value.trim(),msg=document.getElementById('wmsg');
     const type=document.getElementById('dtype'),needs=type.selectedIndex<2;
     if(cart.some(c=>c.food)&&needs&&!to){msg.textContent='Enter your room number or address, or use your location.';document.getElementById('spot').focus();return}
-    msg.textContent='';sent.push(...cart.map(c=>c.food?c.item+' ('+type.value+')'+(needs?' | Deliver to: '+to:''):c.item));cart=[];drawCart();draw();due+=total;const p=document.getElementById('pay');document.getElementById('amt').value=due;p.hidden=false;p.open=true;p.scrollIntoView({block:'nearest'})};
+    msg.textContent='';sent.push(...cart.map(c=>(c.item+' - UGX '+c.cost.toLocaleString('en-US'))).map((t,k)=>cart[k].food?t+' ('+type.value+')'+(needs?' | Deliver to: '+to:''):t));cart=[];drawCart();draw();due+=total;const p=document.getElementById('pay');document.getElementById('amt').value=due;p.hidden=false;p.open=true;p.scrollIntoView({block:'nearest'})};
   box.replaceChildren(el('h2','Your order, UGX '+total.toLocaleString('en-US')),ul,go);
 }
 function show(tab){current=tab;list.dataset.v=tab;list.hidden=false;
@@ -70,7 +54,7 @@ function show(tab){current=tab;list.dataset.v=tab;list.hidden=false;
   [...nav.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab));
   document.getElementById('dates').hidden=tab!=='Book a room';
   list.replaceChildren(...data[tab].map(([name,note,action,desc])=>{
-    const li=el('li'),d=el('div',name);if(note===undefined){li.className='cat';li.append(el('h2',name));return li}d.append(el('small',price(tab,note)));if(tab!=='Hotel info')li.append(pic(name,tab));li.append(d);if(tab==='Showroom')li.append(gallery(name));if(action)li.append(heart(name,tab));
+    const li=el('li'),d=el('div',name);if(note===undefined){li.className='cat';li.append(el('h2',name));return li}d.append(el('small',price(tab,note)));if(tab!=='Hotel info')li.append(pic(name,tab));li.append(d);if(action)li.append(heart(name,tab));
     if(action){const b=el('button',action);b.className='go';const add=()=>{let item=name;if(action==='Book'){const a=document.getElementById('in').value,z=document.getElementById('out').value,m=document.getElementById('msg');if(!a||!z||z<=a){m.textContent='Choose a check-in date and a later check-out date.';return}m.textContent='';item=name+', '+a+' to '+z}if(disc[tab])item+=', '+disc[tab]+'% off';const m=/UGX ([\d,]+)/.exec(price(tab,note));if(!m){if(needAccount())return;sent.push(item);draw();return}const nights=action==='Book'?(new Date(document.getElementById('out').value)-new Date(document.getElementById('in').value))/864e5:1;cart.push({item,cost:+m[1].replace(/,/g,'')*nights,food:action==='Order'});drawCart()};b.onclick=()=>action==='Order'?detail(name,price(tab,note),desc,add):add();if(action==='Order'&&soldOut.includes(name)){b.disabled=true;b.textContent='Not available';b.onclick=null;li.style.opacity='.6'}li.append(b)}
     return li}));
 }
@@ -93,8 +77,9 @@ show('Food menu');
     let saved=0,chain=Promise.resolve();
     const save=()=>{chain=chain.then(async()=>{
       const add=sent.slice(saved);if(!add.length)return;
-      const s=await ref.get(),old=s.exists?s.data().items:[];
-      await ref.set({items:[...old,...add.map(t=>({t,at:new Date().toISOString(),done:false,who:window.who||''}))]});
+      const rows=add.map(t=>({t,who:window.who||''}));
+      if(db.items)await db.items(uid,{add:rows});
+      else{const s=await ref.get(),old=s.exists?s.data().items:[];await ref.set({items:[...old,...rows.map(r=>({...r,at:new Date().toISOString(),done:false}))]})}
       saved+=add.length;say('Sent to the hotel.');
     }).catch(()=>say('Your request was not sent. Please call the front desk.'))};
     draw=()=>{base();save()};
@@ -147,7 +132,7 @@ show('Food menu');
     add.onclick=async()=>{const name=dn.value.trim(),price=+dp.value.replace(/[,\s]/g,'');
       if(!name||!(price>0)){say('Enter a dish name and a price.');return}
       add.disabled=true;try{let photo='';if(df.files[0]){const m=await createImageBitmap(df.files[0]),c=el('canvas'),s=Math.min(1,400/m.width,400/m.height);c.width=m.width*s;c.height=m.height*s;c.getContext('2d').drawImage(m,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.65)}
-        await db.doc(dishCol+'/d'+Date.now()).set({name,price,photo,desc:dd.value.trim().slice(0,300)});dn.value=dp.value=dd.value=df.value='';say('Dish added.');reloadPreview()}catch(e){say('The dish was not added. Try a smaller photo.')}add.disabled=false};
+        await db.doc(dishCol+'/d'+Date.now()).set({name,price,photo,desc:dd.value.trim().slice(0,300)});dn.value=dp.value=dd.value=df.value='';say('Dish added.')}catch(e){say('The dish was not added. Try a smaller photo.')}add.disabled=false};
     const dishRows=()=>[form,...dishes.map(x=>{const li=el('li',x.name+', UGX '+Number(x.price).toLocaleString('en-US')),b=el('button','Remove dish');b.onclick=()=>db.doc(dishCol+'/'+x.id).delete().catch(()=>say('Could not remove the dish.'));li.append(b);return li})];
     const tabs=['Food menu','Book a room','Services','Showroom','Hotel info'],defaults=JSON.parse(JSON.stringify(data)),contentCol='settings/content/items';let content={},sec='Requests';
     function parse(text){return text.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,80).map(l=>{if(l.startsWith('#'))return[l.replace(/^#+\s*/,'')];const p=l.split('|').map(s=>s.trim()),a=['Order','Book','Request'].includes(p[2])?p[2]:undefined;return a?[p[0],p[1]||'',a,p.slice(3).join(' | ')]:[p[0],p[1]||'']})}
@@ -156,85 +141,29 @@ show('Food menu');
       if(dishes.length)data['Food menu']=[['Latest dishes'],...dishes.map(x=>[String(x.name),'UGX '+Number(x.price).toLocaleString('en-US'),'Order',String(x.desc||'')]),...data['Food menu']]}
     const refresh=()=>{if(window.adminOpen)window.adminRender();else if(current&&list.dataset.v===current&&!list.hidden)show(current)};
     const ed=el('li'),sel=el('select'),ta=el('textarea'),saveBtn=el('button','Save changes'),reset=el('button','Restore original'),hint=el('small','One item per line: Name | Details or price | Order (or Book or Request). Start a line with # for a heading. Example: Chicken | UGX 25,000 | Order');
-    tabs.forEach(t=>sel.append(el('option',t)));sel.setAttribute('aria-label','Section to edit');ta.rows=14;ta.style.cssText='width:100%;font:inherit;min-height:calc(100vh - 20rem)';ta.setAttribute('aria-label','Edit this section');ed.style.display='block';ed.append(sel,hint,ta,saveBtn,reset);
+    tabs.forEach(t=>sel.append(el('option',t)));sel.setAttribute('aria-label','Section to edit');ta.rows=14;ta.style.cssText='width:100%;font:inherit';ta.setAttribute('aria-label','Edit this section');ed.style.display='block';ed.append(sel,hint,ta,saveBtn,reset);
     const load=()=>{ta.value=content[sel.value]!==undefined?content[sel.value]:serialize(defaults[sel.value])};load();sel.onchange=load;
-    saveBtn.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).set({tab:sel.value,text:ta.value}).then(()=>{say('Saved. Guests see the change straight away.');reloadPreview()}).catch(()=>say('Could not save the changes.'));
-    reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>{say('Original content restored.');reloadPreview()}).catch(()=>say('Could not restore the content.'));
+    saveBtn.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).set({tab:sel.value,text:ta.value}).then(()=>say('Saved. Guests see the change straight away.')).catch(()=>say('Could not save the changes.'));
+    reset.onclick=()=>db.doc(contentCol+'/'+sel.value.replace(/\W/g,'_')).delete().then(()=>say('Original content restored.')).catch(()=>say('Could not restore the content.'));
     db.collection(contentCol).onSnapshot(s=>{content={};s.docs.forEach(x=>{const d=x.data();if(typeof d.text==='string'&&tabs.includes(d.tab))content[d.tab]=d.text});rebuild();if(!ta.matches(':focus'))load();refresh()},()=>say('Edited content could not be loaded.'));
-    window.sharePhoto=(name,url)=>db.doc('settings/photos/items/'+name.replace(/\W/g,'_').slice(0,80)).set({name,photo:url}).then(()=>{try{reloadPreview()}catch(e){}}).catch(()=>say('The photo was saved on this device only.'));
-    window.removePhoto=k=>db.doc('settings/photos/items/'+k.replace(/\W/g,'_').slice(0,80)).delete().catch(()=>say('Could not remove the photo.'));
+    window.sharePhoto=(name,url)=>db.doc('settings/photos/items/'+name.replace(/\W/g,'_').slice(0,80)).set({name,photo:url}).catch(()=>say('The photo was saved on this device only.'));
     db.collection('settings/photos/items').onSnapshot(s=>{s.docs.forEach(x=>{const d=x.data();if(typeof d.name==='string'&&String(d.photo||'').startsWith('data:image/'))photos[d.name]=d.photo});refresh()},()=>{});
     db.doc('settings/soldout').onSnapshot(s=>{soldOut=s.exists&&Array.isArray(s.data().names)?s.data().names:[];refresh()},()=>{});
     const stockRows=()=>data['Food menu'].filter(r=>r[2]==='Order').map(r=>{const out=soldOut.includes(r[0]),li=el('li',r[0]+(out?': not available':': available')),b=el('button',out?'Mark available':'Mark not available');
       b.onclick=()=>{b.disabled=true;db.doc('settings/soldout').set({names:out?soldOut.filter(n=>n!==r[0]):[...soldOut,r[0]]}).catch(()=>{b.disabled=false;say('Could not update availability.')})};li.append(b);return li});
-    const photoRows=()=>{const rows=[el('li','Choose a picture from your computer or phone for each item. Guests see it straight away.')];
-      ['Food menu','Book a room','Services','Showroom'].forEach(t=>data[t].forEach(r=>{if(r.length<2)return;
-        const li=el('li'),d=el('div',r[0]);d.append(el('small',t));if(t==='Showroom')d.append(gallery(r[0]));li.append(pic(r[0],t),d);rows.push(li)}));return rows};
-    const previewLi=el('li'),pf=el('iframe'),pr=el('button','Refresh preview');
-    pf.src='/';pf.title='Customer page preview';pf.style.cssText='width:100%;height:calc(100vh - 12rem);min-height:30rem;border:1px solid var(--line);border-radius:.5rem;margin-top:.5rem;background:#fff';
-    const reloadPreview=()=>{try{pf.contentWindow.location.reload()}catch(e){pf.src='/'}};
-    pr.onclick=reloadPreview;previewLi.style.display='block';const fs=el('button','Full screen');fs.onclick=()=>{(pf.requestFullscreen||pf.webkitRequestFullscreen||(()=>{})).call(pf)};
-    previewLi.append(el('small','This is the customer page as guests see it. It refreshes after you save. '),pr,fs,pf);
-    const infoLi=el('li');infoLi.style.display='block';
-    const mkField=(label,key,rows)=>{const l=el('label',label),t=el('textarea');t.rows=rows;t.style.cssText='width:100%;font:inherit;display:block;margin:.3rem 0 .9rem';t.setAttribute('aria-label',label);l.style.display='block';l.append(t);return{l,t,key}};
-    const infoFields=[mkField('Hotel address (shown to guests under Menu, then Address)','address',2),mkField('Refer and earn message','refer',5),mkField('Coupons and offers message (deals, coupon codes)','offers',6)];
-    const infoSave=el('button','Save'),infoHotel=el('button','Edit the Hotel info lines');
-    infoSave.onclick=()=>db.doc('settings/info').set(Object.fromEntries(infoFields.map(f=>[f.key,f.t.value.trim().slice(0,1500)]))).then(()=>{say('Saved. Guests see the change straight away.');reloadPreview()}).catch(()=>say('Could not save.'));
-    infoHotel.onclick=()=>{sec='Content';sel.value='Hotel info';load();window.adminRender()};
-    const qrBox=el('div');qrBox.style.cssText='margin-top:1rem;text-align:center';
-    const qrImg=el('img');qrImg.src=QR;qrImg.alt='QR code for the guest app';qrImg.style.cssText='width:100%;max-width:16rem;image-rendering:pixelated;background:#fff';
-    const qrDl=el('a','Download QR code');qrDl.href=QR;qrDl.download='kamwe-kamwe-qr.png';qrDl.style.cssText='display:block;margin-top:.5rem';
-    qrBox.append(el('strong','Guest app QR code'),el('p','Print it and place it at reception, in rooms and on tables.'),qrImg,qrDl);
-    infoLi.append(...infoFields.map(f=>f.l),infoSave,infoHotel,qrBox);
-    window.loadInfo=()=>infoFields.forEach(f=>{if(!f.t.matches(':focus'))f.t.value=(window.hotelInfo&&window.hotelInfo[f.key])||''});window.loadInfo();
-    const top=(head,deals)=>{const bar2=el('li');['Requests','Content','Info','Photos','Preview','Availability','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
-      return sec==='Info'?[bar2,infoLi]:sec==='Preview'?[bar2,previewLi]:sec==='Photos'?[bar2,...photoRows()]:sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,previewLi,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
-    db.doc('settings/info').onSnapshot(s=>{window.hotelInfo=s.exists?s.data():{};if(window.loadInfo)window.loadInfo()},()=>{});
-    if(!await user.isOwner())return;
-    const inAdmin=/admin/i.test(location.pathname);let embedded=false;
-    try{embedded=window.parent!==window&&/admin/i.test(window.parent.location.pathname)}catch(e){}
-    if(!inAdmin&&!embedded)return;
-    window.isAdmin=true;refresh();
-    if(!inAdmin)return;
+    const top=(head,deals)=>{const bar2=el('li');['Requests','Availability','Content','Settings'].forEach(s=>{const b=el('button',s);b.setAttribute('aria-pressed',sec===s);b.onclick=()=>{sec=s;window.adminRender()};bar2.append(b)});
+      return sec==='Requests'?[bar2,head]:sec==='Availability'?[bar2,...stockRows()]:sec==='Content'?[bar2,ed,...dishRows()]:[bar2,...deals,payRow(),splashRow()]};
+    if(!await user.isOwner())return;window.isAdmin=true;refresh();
     let docs=[],open=false;
     const tab=el('button','Admin');nav.append(tab);
-    // ---- Account balance: income from deliveries, shown top right ----
-    const money=n=>'UGX '+Math.round(n).toLocaleString('en-US');
-    const priceOf=t=>{const name=String(t).split(' (')[0].split(', ')[0].trim();
-      for(const r of data['Food menu']){if(r[0]===name){const m=/UGX ([\d,]+)/.exec(r[1]||'');if(m){let v=+m[1].replace(/,/g,'');const d=/, (\d+)% off/.exec(t);if(d)v=Math.round(v*(1-d[1]/100));return v}}}return 0};
-    const barHost=document.getElementById('adminbar')||(()=>{const d=el('div');d.style.cssText='position:fixed;top:.5rem;right:.5rem;z-index:40;display:flex;gap:.5rem';document.body.append(d);return d})();
-    const bal=el('button','💰 UGX 0');bal.setAttribute('aria-label','Account balance: income from deliveries');
-    const balCard=el('div');balCard.hidden=true;balCard.style.cssText='position:absolute;right:0;top:100%;margin-top:.4rem;background:#fff;color:#14213d;border:1px solid var(--line);border-radius:.6rem;padding:.8rem;box-shadow:0 4px 16px #0003;width:17rem;text-align:left;z-index:50;font-size:.9rem';
-    barHost.style.position=barHost.style.position||'relative';
-    const wrap=el('span');wrap.style.cssText='position:relative;display:inline-block';wrap.append(bal,balCard);barHost.prepend(wrap);
-    bal.onclick=()=>{balCard.hidden=!balCard.hidden};
-    const updateBal=()=>{
-      const stt=r=>r.status||(r.done?'Done':'New');
-      const del=docs.flatMap(d=>d.data().items||[]).filter(r=>/ \| Deliver to: /.test(String(r.t)));
-      let got=0,gotN=0,wait=0,waitN=0;
-      del.forEach(r=>{const v=priceOf(r.t),k=stt(r);
-        if(k==='Done'||k==='Paid'){got+=v;gotN++}else if(k==='New'||k==='In progress'){wait+=v;waitN++}});
-      bal.textContent='💰 '+money(got);
-      balCard.replaceChildren(el('strong','Income from deliveries'),
-        el('p','Completed: '+money(got)+' ('+gotN+' orders)'),
-        el('p','Still to deliver: '+money(wait)+' ('+waitN+' orders)'),
-        el('small','Estimated from menu prices after discounts. Check your MTN and Airtel records to confirm payments.'))};
     const render=()=>{
-      updateBal();if(!open)return;
+      if(!open)return;
       const rows=docs.flatMap(d=>(d.data().items||[]).map((r,i)=>({d,r,i}))).sort((a,b)=>String(b.r.at).localeCompare(String(a.r.at)));
       const deals=['Food menu','Book a room'].map(t=>{const li=el('li',t+' discount'),s=el('select');s.setAttribute('aria-label',t+' discount');
         [0,5,10,15,20,25,30,50].forEach(v=>{const o=el('option',v+'%');o.value=v;s.append(o)});s.value=disc[t]||0;
         s.onchange=()=>db.doc('settings/discounts').set({...disc,[t]:+s.value}).catch(()=>say('Could not save the discount.'));li.append(s);return li});
       const st=r=>r.status||(r.done?'Done':'New');
       const head=el('li',['New','In progress','Done','Cancelled'].map(s=>s+': '+rows.filter(x=>st(x.r)===s).length).join(', '));
-      const dl=el('button','Download customers (CSV)');
-      dl.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-        const lines=[['Customer','Request','Date','Status'].map(q).join(',')];
-        rows.forEach(({d,r})=>lines.push([r.who||'Guest '+d.id.slice(-4),r.t,r.at,st(r)].map(q).join(',')));
-        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));
-        a.download='kamwe-customers.csv';document.body.append(a);a.click();a.remove()};
-      head.append(dl);
-      const wide=true;list.style.maxWidth=wide?'none':'';document.querySelector('main').style.maxWidth=wide?'none':'';
       list.replaceChildren(...top(head,deals),...(sec==='Requests'?rows:[]).map(({d,r,i})=>{
         const li=el('li'),box=el('div',String(r.t));
         box.append(el('small',(r.who||'Guest '+d.id.slice(-4))+', '+new Date(r.at).toLocaleString()));const at=String(r.t).split(' | Deliver to: ')[1];
@@ -242,12 +171,12 @@ show('Food menu');
         const g=window.locs?.[d.id];
         if(g?.pos){const a=el('a','Track guest (updated '+new Date(g.at).toLocaleTimeString()+')');a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.pos);a.target='_blank';a.rel='noopener';a.style.display='block';box.append(a)}
         li.append(box);
-        const write=items=>db.doc('requests/'+d.id).set({items}).catch(()=>{say('Could not update. Try again.');render()});
+        const write=(change,items)=>(db.items?db.items(d.id,{i,at:r.at,t:r.t,...change}):db.doc('requests/'+d.id).set({items})).catch(()=>{say('Could not update. Try again.');render()});
         const pick=el('select');pick.setAttribute('aria-label','Status of '+r.t);
         ['New','In progress','Done','Cancelled'].forEach(s=>pick.append(el('option',s)));pick.value=st(r);
-        pick.onchange=()=>write(d.data().items.map((x,j)=>j===i?{...x,status:pick.value}:x));
+        pick.onchange=()=>write({status:pick.value},d.data().items.map((x,j)=>j===i?{...x,status:pick.value}:x));
         const del=el('button','Delete');
-        del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Confirm delete';return}write(d.data().items.filter((x,j)=>j!==i))};
+        del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Confirm delete';return}write({remove:true},d.data().items.filter((x,j)=>j!==i))};
         li.append(pick,del);
         return li}));
     };
@@ -266,15 +195,13 @@ show('Food menu');
   'Order':['Agiza','Lagira','Commander'],'Book':['Weka','Kwata','Réserver'],'Request':['Omba','Saba','Demander'],'Add photo':['Ongeza picha','Yongerako ekifaananyi','Ajouter une photo'],'Place order':['Tuma agizo','Weereza by’olagidde','Passer la commande'],'Remove':['Ondoa','Ggyawo','Retirer'],
   'Breakfast':['Kifungua kinywa','Ekyenkya','Petit-déjeuner'],'Main meals':['Vyakula vikuu','Emmere enkulu','Plats principaux'],'Drinks':['Vinywaji','Ebyokunywa','Boissons'],'Budget rooms':['Vyumba vya bei nafuu','Ebisenge ebya layisi','Chambres économiques'],'Deluxe rooms':['Vyumba vya kifahari','Ebisenge eby’omutindo','Chambres de luxe'],
   'Check in':['Kuingia','Okuyingira','Arrivée'],'Check out':['Kuondoka','Okufuluma','Départ'],'Your requests':['Maombi yako','By’osabye','Vos demandes'],'Pay by mobile money':['Lipa kwa simu','Sasula ne mobile money','Payer par mobile money'],'Send payment details':['Tuma taarifa za malipo','Weereza ebikwata ku nsasula','Envoyer le paiement'],'Use my location':['Tumia mahali nilipo','Kozesa we ndi','Utiliser ma position'],'Share my live location':['Shiriki mahali nilipo','Laga we ndi','Partager ma position']};
-  const orig=new WeakMap(),box=document.getElementById('langs');let lang=0;try{lang=+localStorage.getItem('lang')||0}catch(e){}
+  const orig=new WeakMap(),box=document.getElementById('langs');let lang=0;
   const apply=()=>{const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT);let n;
     while(n=w.nextNode()){const o=orig.get(n)??n.nodeValue;orig.set(n,o);const t=words[o.trim()];const v=lang&&t?o.replace(o.trim(),t[lang-1]):o;if(n.nodeValue!==v)n.nodeValue=v}};
   new MutationObserver(apply).observe(document.querySelector('main'),{childList:true,subtree:true});
   const change=el('button','🌐 Language');change.onclick=()=>box.showModal();document.querySelector('h1').after(change);
-  box.onclose=()=>{if(box.returnValue)lang=+box.returnValue;try{localStorage.setItem('lang',String(lang));localStorage.setItem('langAsked','1')}catch(e){}apply()};
-  let asked=false;try{asked=localStorage.getItem('langAsked')==='1'}catch(e){}
-  apply();
-  if(!window.ADMIN_MODE&&!asked)setTimeout(()=>{if(!box.open)box.showModal()},3300);
+  box.onclose=()=>{if(box.returnValue)lang=+box.returnValue;apply()};
+  if(!window.ADMIN_MODE)setTimeout(()=>{if(!box.open)box.showModal()},3300);
 })();
 ;
 (()=>{
@@ -301,7 +228,7 @@ show('Food menu');
     list.dataset.v='';list.replaceChildren(...(names.length?names.map(n=>{const li=el('li'),d=el('div',n),v=el('button','View'),x=el('button','Remove');v.className='go';
       v.onclick=()=>{open(favs[n]);mark('')};x.onclick=()=>{delete favs[n];keepFavs();favourites()};li.append(d,v,x);return li}):[el('li','Tap ♡ beside a dish, room or service to save it here.')]))};
   const orders=()=>{open('Food menu');list.hidden=true;if(!cart.length&&!sent.length){list.hidden=false;list.className='';list.replaceChildren(el('li','You have no orders yet. Add something from the menu.'))}};
-  const panel=rows=>{window.stopScan&&window.stopScan();open('Food menu');document.getElementById('dates').hidden=true;list.className='';list.dataset.v='';list.replaceChildren(...rows);mark('Menu')};
+  const panel=rows=>{open('Food menu');document.getElementById('dates').hidden=true;list.className='';list.dataset.v='';list.replaceChildren(...rows);mark('Menu')};
   const row=(text,label,fn)=>{const li=el('li',text);if(label){const b=el('button',label);b.className='go';b.onclick=fn;li.append(b)}return li};
   const back=()=>row('','Back to menu',more),info=t=>panel([row(t),back()]);
   const dialog=id=>{const d=document.getElementById(id);d.returnValue='';d.showModal()};
@@ -309,50 +236,19 @@ show('Food menu');
     try{const items=(await window.getOrders()).map(x=>({...x,s:x.status||(x.done?'Done':'New')})).filter(x=>!only||x.s!=='New').reverse();
       panel([...(items.length?items.map(x=>row(x.t.split(' | ')[0]+': '+x.s)):[row(only?'No updates yet.':'You have no orders yet.')]),back()])}catch(e){info('Could not load your orders. Try again.')}};
   const address=()=>{const i=el('input'),spot=document.getElementById('spot');i.value=spot.value;i.placeholder='Room number or address';i.setAttribute('aria-label',i.placeholder);
-    const li=row('','Save address',()=>{spot.value=i.value.trim();try{localStorage.setItem('address',spot.value)}catch(e){}info('Address saved.')});li.prepend(i);panel([...(window.hotelInfo&&window.hotelInfo.address?[row('Hotel address: '+window.hotelInfo.address)]:[]),li,back()])};
+    const li=row('','Save address',()=>{spot.value=i.value.trim();try{localStorage.setItem('address',spot.value)}catch(e){}info('Address saved.')});li.prepend(i);panel([li,back()])};
   const message=()=>{const i=el('input');i.placeholder='Write to the hotel';i.setAttribute('aria-label',i.placeholder);
     const li=row('','Send',()=>{const t=i.value.trim();if(!t||needAccount())return;sent.push('Message: '+t);draw();info('Message added to the hotel’s requests. Check the line at the top to confirm it was sent.')});li.prepend(i);panel([li,back()])};
-  const offers=()=>info('Current offers: food '+(disc['Food menu']||0)+'% off, rooms '+(disc['Book a room']||0)+'% off. '+((window.hotelInfo&&window.hotelInfo.offers)||'Coupon codes are not available yet.'));
-  const logout=()=>{const live=document.getElementById('live');if(live.textContent==='Stop sharing')live.click();cart=[];drawCart();window.signOut();info('You are logged out of this app. You are still signed in to Claude.')};
+  const offers=()=>info('Current offers: food '+(disc['Food menu']||0)+'% off, rooms '+(disc['Book a room']||0)+'% off. Coupon codes are not available yet.');
+  const logout=()=>{const live=document.getElementById('live');if(live.textContent==='Stop sharing')live.click();cart=[];drawCart();window.signOut();info('You are logged out of this app.')};
   const remove=()=>panel([row('Delete your account? This removes your saved name, phone number, shared location, favourites and address from this app. Orders you already placed stay with the hotel, including the name and phone number you gave.'),
     row('','Yes, delete my account',async()=>{try{if(window.wipe)await window.wipe();localStorage.removeItem('favs');localStorage.removeItem('address')}catch(e){return info('Your account could not be deleted. Please try again.')}
       favs={};document.getElementById('spot').value='';logout();info('Your account details were deleted.')}),back()]);
-  const qrPanel=()=>{const li=el('li'),i=el('img');i.src=QR;i.alt='QR code to open the Kamwe Kamwe app';
-    i.style.cssText='width:100%;max-width:18rem;margin:0 auto;display:block;image-rendering:pixelated;background:#fff';li.style.display='block';li.append(i);
-    panel([row('Scan this code with another phone to open the Kamwe Kamwe app.'),li,back()])};
-  const handleScan=text=>{text=String(text).trim().slice(0,200);
-    if(/^https?:\/\//i.test(text)){try{const u=new URL(text);if(u.origin===location.origin){location.href=u.href;return}}catch(e){}
-      return info('This QR code links to another website, so it was not opened: '+text)}
-    const spot=document.getElementById('spot');spot.value=text;try{localStorage.setItem('address',text)}catch(e){}
-    info('Scanned: '+text+'. This is now your delivery spot for orders.')};
-  const qrScan=async()=>{
-    const v=el('video'),li=el('li'),msg=el('p','Point the camera at a QR code, for example the one in your room.');
-    v.setAttribute('playsinline','');v.muted=true;v.style.cssText='width:100%;max-width:24rem;border-radius:.75rem;background:#000;margin:0 auto;display:block';
-    li.style.display='block';li.append(v,msg);panel([li,back()]);
-    let stream=null,alive=true;
-    const stop=()=>{alive=false;if(stream)stream.getTracks().forEach(t=>t.stop());window.stopScan=null};
-    window.stopScan=stop;
-    const done=text=>{stop();handleScan(text)};
-    try{
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-      if(!alive){stream.getTracks().forEach(t=>t.stop());return}
-      v.srcObject=stream;await v.play();
-      let det=null;if('BarcodeDetector' in window){try{det=new BarcodeDetector({formats:['qr_code']})}catch(e){}}
-      if(!det){await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';sc.onload=ok;sc.onerror=no;document.head.append(sc)})}
-      const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-      const tick=async()=>{if(!alive)return;
-        try{if(v.readyState>=2&&v.videoWidth){
-          if(det){const r=await det.detect(v);if(r.length&&r[0].rawValue)return done(r[0].rawValue)}
-          else{cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const d=cx.getImageData(0,0,cv.width,cv.height),c=window.jsQR(d.data,d.width,d.height);if(c&&c.data)return done(c.data)}}}catch(e){}
-        setTimeout(tick,250)};
-      tick();
-    }catch(e){stop();info('The camera could not start. Allow camera access in your browser settings, or type your room number under Menu, then Address.')}
-  };
   const more=()=>{panel([['Personal info',()=>dialog('account')],['Profile',()=>info(window.who?'Signed in as '+window.who:'You have not signed up yet.')],['My orders',()=>{go.Orders();mark('Orders')}],['Track order',()=>status(false)],['Notifications',()=>status(true)],
-    ['QR scan',qrScan],['Share app QR',qrPanel],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info((window.hotelInfo&&window.hotelInfo.refer)||'Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
+    ['QR scan',()=>info('QR scanning is coming soon.')],['Address',address],['Message',message],['Coupons and offers',offers],['Refer and earn',()=>info('Tell a friend about Kamwe Kamwe Hotel and Spa. Referral rewards are not available yet.')],['Language',()=>dialog('langs')],['More',()=>open('Hotel info')],['Log out',logout],['Delete account',remove]].map(([n,f])=>row('',n,f)));list.className='hub'};
   try{document.getElementById('spot').value=localStorage.getItem('address')||''}catch(e){}
   const go={Home:()=>open('Showroom'),Favourites:favourites,Orders:orders,Menu:()=>more()};
-  const mark=k=>{window.stopScan&&window.stopScan();[...bar.children].forEach(b=>b.setAttribute('aria-current',b.dataset.k===k))};
+  const mark=k=>[...bar.children].forEach(b=>b.setAttribute('aria-current',b.dataset.k===k));
   Object.keys(go).forEach(k=>{const b=el('button',k);b.dataset.k=k;if(k==='Menu'){const i=el('span','☰');i.setAttribute('aria-hidden','true');i.style.cssText='display:block;font-size:1.4rem;line-height:1.1';b.prepend(i)}b.onclick=()=>{go[k]();mark(k);scrollTo(0,0)};bar.append(b)});
   nav.addEventListener('click',e=>{if(e.isTrusted)mark('')});
   document.querySelector('main').append(bar);mark('');
@@ -376,7 +272,7 @@ show('Food menu');
 ;
 function detail(name,priceText,desc,addFn){
   const dlg=document.getElementById('detail'),b=document.getElementById('dbody');
-  const kids=[];if(photos[name]){const i=el('img');i.src=photos[name];i.alt=name;i.style.cssText='width:100%;max-height:18rem;object-fit:cover;border-radius:.5rem';kids.push(i)}
+  const kids=[];if(photos[name]){const i=el('img');i.src=photos[name];i.alt=name;i.style.cssText='width:100%;max-height:11rem;object-fit:cover;border-radius:.5rem';kids.push(i)}
   const h=el('h2',name);h.style.cssText='margin:.5rem 0 0;font:600 1.3rem Georgia,serif';kids.push(h,el('p',priceText),el('p',desc||'No description yet.'));
   b.replaceChildren(...kids);dlg.returnValue='';dlg.onclose=()=>{if(dlg.returnValue==='add')addFn()};dlg.showModal();
 }
@@ -384,50 +280,5 @@ function detail(name,priceText,desc,addFn){
 function viewPhoto(name,input){
   const d=document.getElementById('photo'),i=document.getElementById('pimg'),c=document.getElementById('pchange');
   i.src=photos[name];i.alt=name;i.onclick=()=>d.close();
-  c.hidden=true;c.onclick=()=>{d.close();input.click()};d.showModal();
+  c.hidden=!window.isAdmin;c.onclick=()=>{d.close();input.click()};d.showModal();
 }
-;
-(()=>{
-  if(window.ADMIN_MODE||/admin/i.test(location.pathname))return;
-  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
-  let ev=null;
-  const b=el('button','⬇ Install app'),say=t=>document.getElementById('status').textContent=t;
-  b.onclick=async()=>{
-    if(ev){ev.prompt();await ev.userChoice;ev=null;return}
-    say(/iphone|ipad|ipod/i.test(navigator.userAgent)
-      ?'To install: tap the Share button, then Add to Home Screen.'
-      :'To install: open your browser menu and choose Install app or Add to Home screen.');
-  };
-  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
-  addEventListener('appinstalled',()=>{b.hidden=true});
-  document.querySelector('h1').after(b);
-})();
-;
-/* Bigger dish cards and photos on the customer page */
-(()=>{
-  const st=document.createElement('style');
-  st.textContent=`
-.menu .pic{width:100%;max-width:11rem;height:auto;aspect-ratio:1/1;margin:0 auto;border-radius:50%}
-.menu li{font-size:1.05rem;padding:1.1rem}
-.menu li .go{padding:.75rem 1rem;font-size:1rem}
-@media (min-width:700px){
-  .menu{grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:1.25rem}
-  .menu .pic{max-width:17rem}
-  .menu li{font-size:1.15rem}
-}
-.big .pic{width:100%;height:22rem;border-radius:.75rem}
-.big .pic img{width:100%;height:100%;object-fit:cover}
-.big li{font-size:1.1rem}
-@media (min-width:700px){
-  .big .pic{height:34rem}
-  .big li{font-size:1.2rem}
-}`;
-  st.textContent+=`
-.gal{display:flex;gap:.6rem;overflow-x:auto;padding:.4rem 0;width:100%;align-items:center}
-.gi{position:relative;flex:0 0 auto}
-.gal img{height:10rem;width:auto;border-radius:.6rem;cursor:zoom-in;display:block}
-.gi button{position:absolute;top:.25rem;right:.25rem;border-radius:50%;width:1.9rem;height:1.9rem;padding:0;display:grid;place-items:center}
-.addmore{flex:0 0 auto;border:1px dashed var(--line);border-radius:.6rem;padding:.9rem 1.1rem;cursor:pointer;background:#fff}
-@media (min-width:700px){.gal img{height:16rem}}`;
-  document.head.append(st);
-})();
