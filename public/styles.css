@@ -151,3 +151,5 @@ body h1{border-radius:999px;padding:.7rem 1.25rem;margin:0 0 .75rem}
   /* everything except the food grid stays a comfortable reading width */
   #list:not(.menu), #cart, #log, #where, #pay, #dates, .hub { max-width: 40rem; margin-left: auto; margin-right: auto; }
 }
+/* Admin: green and white background */
+body.admin-mode{background:linear-gradient(160deg,#ffffff 0%,#e3f6e8 50%,#b7e4c4 100%) fixed}
